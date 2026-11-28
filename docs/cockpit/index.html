@@ -53,6 +53,7 @@
   .route { display:flex; flex-wrap:wrap; gap:4px; margin-top:8px; } .route span { font:10px var(--mono); padding:2px 4px; border:1px solid #1d2f5a; border-radius:3px; color:#3d5288; }
   .route .done { color:#aaffd0; border-color:#2a7a52; } .route .cur { color:#fff; border-color:var(--cy); box-shadow:0 0 8px rgba(95,240,255,.5); }
   #nvObj { color:var(--ink); font:12px var(--mono); }
+  @media (max-height:520px) and (pointer:coarse) { header { display:none; } body { padding-block:4px; } .wrap { gap:6px; } #stage { max-width:calc((100vh - 24px) * 16 / 9) !important; width:calc(100% - 20px) !important; margin:8px auto 10px !important; border-radius:14px !important; box-shadow:0 0 0 5px #0a1022, 0 0 0 7px #2a4a92 !important; } #stage::after { border-radius:14px; } }
   @media (max-width:1100px) { .deck { grid-template-columns:1fr; } .col { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); } .under, .rrow { grid-template-columns:1fr; } }
   h1 { font:700 22px/1.2 var(--ui); letter-spacing:.04em; margin:0; text-transform:uppercase; color:var(--cy); text-shadow:0 0 14px rgba(95,240,255,.45); }
   .sub { color:var(--dim); margin:2px 0 0; max-width:62ch; }
@@ -156,7 +157,7 @@
     <div><b>Turn and thrust</b><span>Push the cursor out past the box and the ship turns that way, faster the further out. Hold <kbd>&uarr;</kbd> to thrust the way you are facing and <kbd>&darr;</kbd> to brake. Turn with the trackpad while you thrust.</span></div>
     <div><b>Jets</b><span>Pink jets fly at you and fire. Orange jets run, so chase them down. Each takes two hits and the crosshair bracket leads the shot for you. Press <kbd>X</kbd> to spin around fast. Pink and orange arrows on the edge point to jets you can't see.</span></div>
     <div><b>Onboard computer</b><span>Press <kbd>H</kbd> or tap <kbd>?</kbd> any time for the help screen. The ship also talks: it warns you about hostiles behind you, rocks close by, low hull and shields. Target with <kbd>T</kbd>, throw a grenade with <kbd>B</kbd>, hold <kbd>Space</kbd> for the shield.</span></div>
-    <div><b>On an iPad</b><span>Tap Tilt steering on the page, then steer by tilting the iPad (needs the hosted page, see below). Or drag on the left half to steer with a floating stick. The lever on the right edge sets your thrust and stays where you leave it. FIRE sits in the middle, SHIELD and BOMB on the left, TARGET and 180 on the right.</span></div>
+    <div><b>On an iPad</b><span>Tap Tilt steering on the page, then steer by tilting the iPad (needs the hosted page, see below). Or use the joystick at the bottom left: push it to turn the ship and push it further to speed up; let go and the ship brakes. FIRE, SHIELD, BOMB, TARGET and 180 are under your right thumb.</span></div>
     <div><b>Warnings</b><span>A red pulsing arrow means a rock is close and out of sight in that direction. Turn toward the arrow to see it. The scope below the crosshair shows every rock around you, ahead at the top.</span></div>
   </div>
 </div>
@@ -175,12 +176,13 @@
   const rocks = [], shots = [], sparks = [], jets = [], ebolts = [];
   let yawRate = 0, prevYaw = 0, viewMode = 'cockpit', shPrev = false, arrowShown = false, flipT = 0, rockT = 5, touchMode = false, throttle = 0, leverId = null, fireId = null, incoming = 0;
   const stick = { on: false, id: null, ox: 0, oy: 0, x: 0, y: 0 };
+  const STICK = { x: W * .15, y: H * .72, R: 110 }; // the on-screen joystick: bottom left, under the left thumb
   const BTNS = [
-    { id: 'fire', x: W * .5, y: H * .625, r: 62, col: '#ff4d5e', label: 'FIRE', hold: 1 },
-    { id: 'shield', x: W * .10, y: H * .62, r: 46, col: '#5dffa0', label: 'SHIELD', hold: 1 },
-    { id: 'gren', x: W * .10, y: H * .38, r: 42, col: '#ffd23d', label: 'BOMB' },
-    { id: 'flip', x: W * .80, y: H * .45, r: 40, col: '#5ff0ff', label: '180' },
-    { id: 'tgt', x: W * .80, y: H * .67, r: 40, col: '#ff9cf6', label: 'TARGET' },
+    { id: 'fire', x: W * .89, y: H * .72, r: 66, col: '#ff4d5e', label: 'FIRE', hold: 1 },
+    { id: 'shield', x: W * .70, y: H * .80, r: 46, col: '#5dffa0', label: 'SHIELD', hold: 1 },
+    { id: 'gren', x: W * .88, y: H * .38, r: 40, col: '#ffd23d', label: 'BOMB' },
+    { id: 'flip', x: W * .70, y: H * .38, r: 38, col: '#5ff0ff', label: '180' },
+    { id: 'tgt', x: W * .72, y: H * .58, r: 38, col: '#ff9cf6', label: 'TARGET' },
     { id: 'help', x: W * .945, y: H * .085, r: 26, col: '#d6e6ff', label: '?' }];
   const held = new Map(), isHeld = id => { for (const v of held.values()) if (v === id) return true; return false; };
   let grenades = 3, energy = 100, shieldOn = false, shieldLock = false, shieldHit = 0, target = null, helpOpen = false, msg = { t: 0, text: '' }, sixT = 0, callT = 0, rockCallT = 0, warned = {}, blasts = [];
@@ -283,7 +285,7 @@
   const setLever = y => { throttle = clamp((LEVER.y1 - y) / (LEVER.y1 - LEVER.y0), 0, 1); };
   cv.addEventListener('pointermove', e => {
     if (e.pointerType !== 'touch') { setMouse(e); return; }
-    const [x, y] = cxy(e); if (e.pointerId === stick.id) { stick.x = x; stick.y = y; } else if (e.pointerId === leverId) setLever(y);
+    const [x, y] = cxy(e); if (e.pointerId === stick.id) { stick.x = x; stick.y = y; }
   });
   const btnAt = (x, y) => BTNS.find(b => Math.hypot(x - b.x, y - b.y) < b.r + 16);
   cv.addEventListener('pointerdown', e => {
@@ -293,7 +295,7 @@
       touchMode = true; mouse.in = true; mouse.x = W / 2; mouse.y = H / 2; if (over) { reset(); return; }
       const [x, y] = cxy(e), b = btnAt(x, y);
       if (b) { if (b.hold) held.set(e.pointerId, b.id); else press(b.id); return; }
-      if (x > W * .88) { leverId = e.pointerId; setLever(y); } else if (!tilt.on && x < W * .6) { stick.on = true; stick.id = e.pointerId; stick.ox = stick.x = x; stick.oy = stick.y = y; }
+      if (x < W * .46 && y > H * .28) { stick.on = true; stick.id = e.pointerId; stick.ox = STICK.x; stick.oy = STICK.y; stick.x = x; stick.y = y; }
       return;
     }
     setMouse(e); if (e.button === 2) mouse.rdown = true; else mouse.down = true; if (over) reset();
@@ -402,7 +404,7 @@
     if (keys.face || isHeld('face')) { let tg = target; if (!tg && jets.length) tg = jets.slice().sort((a, b) => Math.hypot(a.x, a.y, a.z) - Math.hypot(b.x, b.y, b.z))[0]; if (tg) { const c = toCam(tg.x, tg.y, tg.z), ay = Math.atan2(c[0], c[2]), ap = Math.atan2(c[1], Math.hypot(c[0], c[2])); yaw += clamp(ay * 3, -2.2, 2.2) * dt; pitch = clamp(pitch + clamp(ap * 3, -1.6, 1.6) * dt, -1.2, 1.2); } }
     // turning: only when the cursor is out past the aim box
     if (touchMode) {
-      if (stick.on) { const dx = (stick.x - stick.ox) / 110, dy = (stick.y - stick.oy) / 110, m = Math.hypot(dx, dy), k = m < .12 ? 0 : Math.min(1, m) ** 1.3; yaw += dx / (m || 1) * k * 1.9 * D.turn * dt; pitch = clamp(pitch - dy / (m || 1) * k * 1.3 * D.turn * dt, -1.2, 1.2); }
+      if (stick.on) { const dx = (stick.x - stick.ox) / STICK.R, dy = (stick.y - stick.oy) / STICK.R, m = Math.hypot(dx, dy), k = m < .14 ? 0 : Math.min(1, m) ** 1.3; if (!(tilt.on && tilt.has)) { yaw += dx / (m || 1) * k * 1.9 * D.turn * dt; pitch = clamp(pitch - dy / (m || 1) * k * 1.3 * D.turn * dt, -1.2, 1.2); } throttle = clamp((Math.min(1, m) - .22) / .7, 0, 1); } else throttle = 0; // push the stick further and the ship also speeds up; let go and it brakes
     } else if (mouse.in && !(tilt.on && tilt.has)) {
       const dx = mouse.x - W / 2, dy = mouse.y - H / 2, ox = Math.max(0, Math.abs(dx) - BOX.w) / (W / 2 - BOX.w), oy = Math.max(0, Math.abs(dy) - BOX.h) / (H / 2 - BOX.h);
       yaw += Math.sign(dx) * Math.min(1, ox) ** 1.5 * 1.9 * D.turn * dt; pitch = clamp(pitch - Math.sign(dy) * Math.min(1, oy) ** 1.5 * 1.3 * D.turn * dt, -1.2, 1.2);
@@ -679,18 +681,21 @@
   function wrap(text, x, y, maxW, lh) { const words = text.split(' '); let line = ''; for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { ctx.fillText(line, x, y); y += lh; line = w; } else line = t; } ctx.fillText(line, x, y); return y + lh; }
   function touchUI() {
     if (!touchMode || over) return; ctx.lineCap = 'round'; ctx.shadowBlur = 0;
-    ctx.strokeStyle = '#27508f'; ctx.lineWidth = 8; ctx.beginPath(); ctx.moveTo(LEVER.x, LEVER.y0); ctx.lineTo(LEVER.x, LEVER.y1); ctx.stroke();
-    const ky = LEVER.y1 - (LEVER.y1 - LEVER.y0) * throttle; ctx.strokeStyle = '#ffb23d'; ctx.beginPath(); ctx.moveTo(LEVER.x, LEVER.y1); ctx.lineTo(LEVER.x, ky); ctx.stroke(); glow('#ffb23d', 14); ctx.beginPath(); ctx.arc(LEVER.x, ky, 26, 0, TAU); ctx.fill();
-    ctx.shadowBlur = 0; ctx.fillStyle = '#7f93c4'; ctx.font = '12px "Share Tech Mono", monospace'; ctx.textAlign = 'center'; ctx.fillText('THRUST', LEVER.x, LEVER.y0 - 14);
     for (const b of BTNS) { const on = b.hold ? isHeld(b.id) : (b.id === 'flip' && flipT > 0) || (b.id === 'help' && helpOpen); glow(b.col, on ? 26 : 12); ctx.lineWidth = 4; ctx.globalAlpha = on ? 1 : .78; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); if (on) { ctx.globalAlpha = .35; ctx.fill(); ctx.globalAlpha = 1; } ctx.stroke(); ctx.shadowBlur = 0; ctx.globalAlpha = 1; ctx.fillStyle = b.col; ctx.font = '700 ' + (b.label.length > 4 ? 14 : b.label.length > 2 ? 18 : 22) + 'px "Space Grotesk", sans-serif'; ctx.fillText(b.label, b.x, b.y + 6); }
-    if (stick.on) { const dx = stick.x - stick.ox, dy = stick.y - stick.oy, m = Math.hypot(dx, dy), k = m > 110 ? 110 / m : 1; ctx.strokeStyle = 'rgba(95,240,255,.5)'; ctx.lineWidth = 3; ctx.beginPath(); ctx.arc(stick.ox, stick.oy, 110, 0, TAU); ctx.stroke(); glow('#5ff0ff', 14); ctx.beginPath(); ctx.arc(stick.ox + dx * k, stick.oy + dy * k, 34, 0, TAU); ctx.fill(); ctx.shadowBlur = 0; }
-    else if (!(tilt.on && tilt.has)) { ctx.fillStyle = 'rgba(95,240,255,.5)'; ctx.font = '14px "Share Tech Mono", monospace'; ctx.fillText('DRAG HERE TO STEER', W * .26, H * .5); }
-    else { ctx.fillStyle = 'rgba(95,240,255,.6)'; ctx.font = '13px "Share Tech Mono", monospace'; ctx.fillText('TILT TO STEER', W * .5, H * .3); }
+    { // the joystick: a fixed base with a knob that follows your thumb
+      const R = STICK.R, bx = STICK.x, by = STICK.y; let kx = bx, ky = by, m = 0; if (stick.on) { const dx = stick.x - bx, dy = stick.y - by; m = Math.hypot(dx, dy); const k = m > R ? R / m : 1; kx = bx + dx * k; ky = by + dy * k; m = Math.min(1, m / R); }
+      ctx.fillStyle = 'rgba(4,12,30,.55)'; ctx.beginPath(); ctx.arc(bx, by, R + 14, 0, TAU); ctx.fill(); ctx.strokeStyle = stick.on ? 'rgba(95,240,255,.8)' : 'rgba(95,240,255,.45)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(bx, by, R + 14, 0, TAU); ctx.stroke();
+      ctx.lineWidth = 2; ctx.strokeStyle = 'rgba(95,240,255,.25)'; ctx.beginPath(); ctx.arc(bx, by, R * .5, 0, TAU); ctx.moveTo(bx - R, by); ctx.lineTo(bx + R, by); ctx.moveTo(bx, by - R); ctx.lineTo(bx, by + R); ctx.stroke();
+      ctx.setLineDash([5, 7]); ctx.strokeStyle = 'rgba(255,178,61,.6)'; ctx.beginPath(); ctx.arc(bx, by, R * .75, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+      ctx.fillStyle = 'rgba(190,225,255,.7)'; ctx.font = '700 16px "Share Tech Mono", monospace'; ctx.textAlign = 'center'; ctx.fillText('\u25B2', bx, by - R + 22); ctx.fillText('\u25BC', bx, by + R - 8); ctx.fillText('\u25C0', bx - R + 14, by + 6); ctx.fillText('\u25B6', bx + R - 14, by + 6);
+      glow(stick.on ? '#5ff0ff' : '#3a6fb0', stick.on ? 18 : 6); ctx.globalAlpha = stick.on ? 1 : .8; ctx.beginPath(); ctx.arc(kx, ky, 40, 0, TAU); ctx.fill(); ctx.globalAlpha = 1; ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(2,10,24,.5)'; ctx.beginPath(); ctx.arc(kx, ky, 22, 0, TAU); ctx.fill();
+      ctx.fillStyle = 'rgba(190,225,255,.75)'; ctx.font = '12px "Share Tech Mono", monospace'; ctx.fillText(stick.on ? (m > .3 ? 'TURN + THRUST ' + Math.round(clamp((m - .22) / .7, 0, 1) * 100) + '%' : 'TURN') : 'STEER + THRUST', bx, by + R + 36);
+      if (tilt.on && tilt.has) { ctx.fillStyle = 'rgba(95,240,255,.6)'; ctx.font = '13px "Share Tech Mono", monospace'; ctx.fillText('TILT TO STEER  \u00B7  STICK = THRUST', W * .5, H * .3); } }
   }
   const HELP = [['EASIER FLYING', 'Hold F to swing the nose onto your locked target. Turn with A and D, nose up and down with Q and E, or push the mouse past the dashed box. Up arrow or W thrusts, down arrow or S brakes. Pick Easy under Difficulty to slow everything down.'], ['TARGETING', 'Press T (or TARGET) to lock the nearest jet, again for the next. A yellow diamond follows it, and the small blue circle is where to aim: shots take time to arrive. Auto-fire shoots when your crosshair is on that circle.'],
     ['GRENADES', 'Press B (or BOMB). A blast around you destroys rocks and jets that are close and wipes out incoming bolts. You start with 3 and get 1 more each wave.'],
     ['SHIELD', 'Hold Space, right-click or SHIELD. It soaks hits instead of your hull, but drains energy and your guns stop while it is up. If it empties, it needs time to recharge.'],
-    ['FLYING', 'Trackpad edge, left stick or tilt turns the ship. Up arrow or the lever thrusts. X or 180 spins you around.'],
+    ['FLYING', 'Trackpad edge, the joystick or tilt turns the ship. On the joystick, push it to turn and push it further to speed up; let go and the ship brakes. Up arrow thrusts on a laptop. X or 180 spins you around.'],
     ['ARROWS', 'Arrows at the screen edge point to something you cannot see, and they are labelled with its distance. PINK = hunter jet (it attacks), ORANGE = runner jet (chase it), RED = a rock that is close. Turn toward the arrow and it comes into view. INCOMING FIRE means a bolt is about to hit you.'],
     ['LANDMARKS', 'The planets, sun, moon and station are far away and never get closer. They just swing across the view when you turn, so use them (and the heading tape at the top) to tell which way you are facing. The faint grid can be switched off under the screen.']];
   function computer() { // onboard computer: short call-outs from the ship, and a help screen you can open any time
