@@ -142,7 +142,7 @@
     <label for="voice"><input id="voice" type="checkbox" checked> Computer voice</label>
     <label for="gridc"><input id="gridc" type="checkbox" checked> Orientation grid</label>
     <label for="diff">Difficulty <select id="diff"><option value="easy">Easy</option><option value="normal">Normal</option><option value="hard">Hard</option></select></label>
-    <label for="sec">Sector <select id="sec"></select></label><button id="hypBtn" type="button" title="Skip the fighting and jump into hyperspace">Hyperspace now</button><button id="skipBtn" type="button" title="Skip to the end of the trip">Skip trip</button>
+    <label for="sec">Sector <select id="sec"></select></label><button id="hypBtn" type="button" title="Skip the fighting and jump into hyperspace">Hyperspace now</button><button id="skipTr" type="button" title="Skip flight training">Skip training</button><button id="skipBtn" type="button" title="Skip to the end of the trip">Skip trip</button>
     <button id="viewBtn" type="button" title="Switch view (V)">View: cockpit</button>
     <button id="reset" type="button">Restart</button>
     <button id="tiltBtn" type="button">Tilt steering</button>
@@ -184,6 +184,7 @@
     { id: 'flip', x: W * .70, y: H * .38, r: 38, col: '#5ff0ff', label: '180' },
     { id: 'tgt', x: W * .72, y: H * .58, r: 38, col: '#ff9cf6', label: 'TARGET' },
     { id: 'help', x: W * .945, y: H * .085, r: 26, col: '#d6e6ff', label: '?' },
+    { id: 'skiptr', x: W * .82, y: H * .085, r: 26, col: '#ffb23d', label: 'SKIP', show: () => TR.on, up: 1 },
     { id: 'tilt', x: W * .07, y: H * .22, r: 34, col: '#ffb23d', label: 'TILT', lab: () => tilt.on ? 'TILT ON' : 'TILT', up: 1 },
     { id: 'zero', x: W * .07, y: H * .35, r: 28, col: '#5ff0ff', label: 'ZERO', show: () => tilt.on, up: 1 },
     { id: 'flipLR', x: W * .17, y: H * .22, r: 28, col: '#d6e6ff', label: 'L/R', show: () => tilt.on, up: 1 },
@@ -212,6 +213,7 @@
     MERCURY: ['Mercury is the closest planet to the Sun and the smallest. Its surface swings from burning hot to freezing cold.', 'A year on Mercury is only eighty eight Earth days.']
   };
   const NEBP = [['60,120,255', '40,200,200', '120,160,255', '80,100,220'], ['120,60,200', '40,160,200', '220,70,150', '90,80,220'], ['230,100,60', '200,60,90', '240,160,80', '150,60,60'], ['220,170,90', '230,120,60', '120,90,50', '200,150,100'], ['90,200,170', '60,150,200', '140,230,200', '60,110,170'], ['70,120,230', '40,60,180', '110,70,210', '50,150,220'], ['200,120,220', '120,90,200', '230,150,200', '90,70,170'], ['150,170,200', '90,110,150', '200,210,230', '70,90,130'], ['240,200,90', '230,140,50', '255,230,150', '190,120,60'], ['255,160,60', '240,90,40', '255,210,120', '200,70,30']];
+  const TR = { on: false, step: 0, started: false, hold: 0, p: 0, acc: 0, py: 0, rings: [], ri: 0, bombs: 0, flips: 0, shield: 0, fast: 0 };
   const J = { i: 0, phase: 'fight', cleared: 0, need: 1, waveLive: false, t: 0, dur: 0, warp: 0, flashW: 0, fired: {}, done: false, raids: 0 };
   const tilt = { on: false, has: false, b: 0, g: 0, b0: 0, g0: 0, cal: false };
   const voiceEl = document.getElementById('voice'), tiltMsg = document.getElementById('tiltMsg');
@@ -254,7 +256,7 @@
     msg = { t: secs, text }; alog('sh', text); AU.blip();
     if (speak && voiceEl.checked && !TX.on) { try { speechSynthesis.cancel(); const u = new SpeechSynthesisUtterance(text); u.rate = 1.05; u.pitch = .85; speechSynthesis.speak(u); } catch (x) {} }
   }
-  function damage(n) { n *= D.dmg;
+  function damage(n) { if (TR.on) return; n *= D.dmg;
     if (shieldOn) { energy -= n * 1.6; shieldHit = .35; shake = .2; if (energy <= 0) { energy = 0; shieldLock = true; say('Shields down.', 2.5); DR.say('sad', true); } return; }
     AU.hit(); hull -= n; shake = .5; hitT = .6; flash = .5; if (hull <= 0) { hull = 0; over = true; DR.say('sad', true); }
   }
@@ -263,13 +265,13 @@
     const i = list.indexOf(target); target = i < 0 ? list[0] : (i + 1 < list.length ? list[i + 1] : null); if (target) { target.prev = Math.hypot(target.x, target.y, target.z); target.close = 0; say(target.alien ? (target.boss ? 'Target locked. Alien flagship.' : 'Target locked. Alien raider.') : target.kind === 'attack' ? 'Target locked. Hunter jet.' : 'Target locked. Runner jet.', 2.5); } else say('Target released.', 2);
   }
   function grenade() {
-    if (grenades <= 0) { say('No grenades left.', 2); return; } grenades--; blasts.push({ t: .6 }); AU.gren(); flash = .6; shake = .4; const R = 520;
+    if (grenades <= 0) { say('No grenades left.', 2); return; } grenades--; if (TR.on) TR.bombs++; blasts.push({ t: .6 }); AU.gren(); flash = .6; shake = .4; const R = 520;
     for (let i = rocks.length - 1; i >= 0; i--) { const r = rocks[i]; if (Math.hypot(r.x, r.y, r.z) < R + r.r) { boom(r.x, r.y, r.z, 16, '#ffd27a'); score += 40; rocks.splice(i, 1); } }
     for (let i = jets.length - 1; i >= 0; i--) { const e = jets[i]; if (Math.hypot(e.x, e.y, e.z) < R) { if (e.boss) { e.hp -= 1; e.hit = .3; boom(e.x, e.y, e.z, 20, '#ffd27a'); continue; } boom(e.x, e.y, e.z, 40, '#ffd27a'); score += 300; if (target === e) target = null; jets.splice(i, 1); } }
     ebolts.length = 0; say('Grenade away. ' + grenades + ' left.', 2.5);
   }
-  function press(id) { if (id === 'flip') { if (flipT <= 0) { flipT = .35; AU.whoosh(); } } else if (id === 'gren') grenade(); else if (id === 'tgt') cycleTarget(); else if (id === 'help') helpOpen = !helpOpen; else if (id === 'tilt') toggleTilt(); else if (id === 'zero') { tilt.b0 = tilt.b; tilt.g0 = tilt.g; say('Tilt centre set.', 1.8, false); } else if (id === 'flipLR') { invLR.checked = !invLR.checked; say('Left and right flipped.', 1.8, false); } else if (id === 'flipUD') { invUD.checked = !invUD.checked; say('Up and down flipped.', 1.8, false); } }
-  function reset() { rocks.length = shots.length = sparks.length = jets.length = ebolts.length = 0; flipT = 0; throttle = 0; yaw = pitch = 0; vel = [0, 0, 0]; pos = [0, 0, 0]; hull = 100; score = 0; wave = 0; over = false; grenades = 3; energy = 100; shieldLock = false; target = null; helpOpen = false; warned = {}; blasts.length = 0; held.clear(); resetJ(); startWave(); say('Onboard computer online. Mission: fly from Earth past the Moon and Mars, and on to Pluto. Press H for help.', 7, false); }
+  function press(id) { if (id === 'flip') { if (flipT <= 0) { flipT = .35; AU.whoosh(); if (TR.on) TR.flips++; } } else if (id === 'gren') grenade(); else if (id === 'tgt') cycleTarget(); else if (id === 'help') helpOpen = !helpOpen; else if (id === 'skiptr') finishTraining(); else if (id === 'tilt') toggleTilt(); else if (id === 'zero') { tilt.b0 = tilt.b; tilt.g0 = tilt.g; say('Tilt centre set.', 1.8, false); } else if (id === 'flipLR') { invLR.checked = !invLR.checked; say('Left and right flipped.', 1.8, false); } else if (id === 'flipUD') { invUD.checked = !invUD.checked; say('Up and down flipped.', 1.8, false); } }
+  function reset() { rocks.length = shots.length = sparks.length = jets.length = ebolts.length = 0; flipT = 0; throttle = 0; yaw = pitch = 0; vel = [0, 0, 0]; pos = [0, 0, 0]; hull = 100; score = 0; wave = 0; over = false; grenades = 3; energy = 100; shieldLock = false; target = null; helpOpen = false; warned = {}; blasts.length = 0; held.clear(); resetJ(); TR.on = false; if (!TRAINED) startTraining(); else { startWave(); say('Onboard computer online. Mission: fly from Earth past the Moon and Mars, and on to Pluto. Press H for help.', 7, false); } }
 
   // --- 3D helpers. World: x right, y up, z forward at yaw 0.
   const cy = () => Math.cos(yaw), sy = () => Math.sin(yaw), cp = () => Math.cos(pitch), sp = () => Math.sin(pitch);
@@ -330,7 +332,7 @@
     const KMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'yl', KeyA: 'yl', ArrowRight: 'yr', KeyD: 'yr', KeyQ: 'pu', KeyE: 'pd', KeyF: 'face' };
   addEventListener('keydown', e => { if (e.target && e.target.matches && e.target.matches('input[type=text],textarea')) e.stopImmediatePropagation(); }, true);
   addEventListener('keydown', e => { if (e.repeat) return; if (e.code === 'KeyR') RAD.power(); else if (e.code === 'Comma') RAD.tune(-1); else if (e.code === 'Period') RAD.tune(1); else if (e.code === 'KeyN') RAD.skip(); });
-  addEventListener('keydown', e => { if (e.key === 'Shift') keys.shift = true; if (e.code === 'KeyC' && !e.repeat) TX.end(); if (e.code === 'KeyV' && !e.repeat) toggleView(); if (e.code === 'KeyX') press('flip'); if (e.code === 'KeyB' && !e.repeat) press('gren'); if (e.code === 'KeyT' && !e.repeat) press('tgt'); if (e.code === 'KeyH' && !e.repeat) press('help'); if (e.code === 'Escape') helpOpen = false; if (e.code === 'Space') { keys.space = true; e.preventDefault(); } if (KMAP[e.code]) { keys[KMAP[e.code]] = true; e.preventDefault(); } });
+  addEventListener('keydown', e => { if (e.key === 'Shift') keys.shift = true; if (e.code === 'KeyC' && !e.repeat) TX.end(); if (e.code === 'KeyV' && !e.repeat) toggleView(); if (e.code === 'KeyK' && !e.repeat && TR.on) finishTraining(); if (e.code === 'KeyX') press('flip'); if (e.code === 'KeyB' && !e.repeat) press('gren'); if (e.code === 'KeyT' && !e.repeat) press('tgt'); if (e.code === 'KeyH' && !e.repeat) press('help'); if (e.code === 'Escape') helpOpen = false; if (e.code === 'Space') { keys.space = true; e.preventDefault(); } if (KMAP[e.code]) { keys[KMAP[e.code]] = true; e.preventDefault(); } });
   addEventListener('keyup', e => { if (e.key === 'Shift') keys.shift = false; if (e.code === 'Space') keys.space = false; if (KMAP[e.code]) keys[KMAP[e.code]] = false; });
   addEventListener('blur', () => { keys.shift = keys.up = keys.down = keys.space = keys.yl = keys.yr = keys.pu = keys.pd = keys.face = false; mouse.down = mouse.rdown = false; });
 
@@ -353,6 +355,74 @@
     if (r.size > 1) for (let k = 0; k < 2; k++) addRock(r.size - 1, r.x, r.y, r.z, [r.vx + rnd(-70, 70), r.vy + rnd(-70, 70), r.vz + rnd(-70, 70)]);
   }
 
+
+  // ===================== FLIGHT TRAINING: a low pass over a mountain range, with a coach =====================
+  let TRAINED = false; try { TRAINED = localStorage.getItem('ck_trained') === '1'; } catch (x) {}
+  const ALT = 520; // the ground is this far below where you start
+  const PEAKS = [[-2300, 900, 600, 700], [-2500, 2300, 700, 950], [-2100, 3600, 560, 620], [-2700, 5000, 800, 1100], [2300, 1200, 650, 800], [2600, 2600, 720, 1050], [2200, 4000, 600, 700], [2800, 5400, 850, 1150], [-900, 6400, 700, 900], [900, 7000, 800, 1000], [2600, 7600, 900, 1100], [-1700, -2300, 650, 800], [1800, -2600, 700, 900], [0, -3600, 800, 1000], [-1500, -800, 300, 300], [1400, -1000, 320, 280], [-1300, 4800, 300, 300], [1200, 5200, 280, 260], [-3600, 300, 700, 800], [3700, 200, 760, 850]];
+  const wc = (x, y, z) => toCam(x - pos[0], y - pos[1], z - pos[2]);
+  const ridge = a => .055 + .035 * Math.sin(a * 3 + .5) + .022 * Math.sin(a * 7 + 1.3) + .012 * Math.sin(a * 17);
+  function skyTrain() { const hc = toCam(...dirOf(yaw, 0)), yh = hc[2] > .05 ? proj(hc)[1] : (pitch > 0 ? H * 3 : -H * 3), g = ctx.createLinearGradient(0, yh - 460, 0, yh); g.addColorStop(0, '#070434'); g.addColorStop(.55, '#4b1778'); g.addColorStop(.85, '#c2377e'); g.addColorStop(1, '#ff8a3d'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); }
+  function seg3(c1, c2) { let a = c1, b = c2; if (a[2] < 30 && b[2] < 30) return; if (a[2] < 30) { const t = (30 - a[2]) / (b[2] - a[2]); a = [a[0] + (b[0] - a[0]) * t, a[1] + (b[1] - a[1]) * t, 30]; } else if (b[2] < 30) { const t = (30 - b[2]) / (a[2] - b[2]); b = [b[0] + (a[0] - b[0]) * t, b[1] + (a[1] - b[1]) * t, 30]; }
+    const al = clamp(1.1 - Math.min(a[2], b[2]) / 4300, 0, .8) * .6; if (al < .02) return; const pa = proj(a), pb = proj(b); ctx.strokeStyle = `rgba(255,79,216,${al})`; ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(pb[0], pb[1]); ctx.stroke(); }
+  function drawTerrain() {
+    ctx.shadowBlur = 0; const a0 = yaw - 1.35, N = 54, da = 2.7 / N, top = [], hor = [];
+    for (let i = 0; i <= N; i++) { const a = a0 + i * da, ct = toCam(...dirOf(a, ridge(a))), cb = toCam(...dirOf(a, -.004)); top.push(ct[2] > .05 ? proj(ct) : null); hor.push(cb[2] > .05 ? proj(cb) : null); }
+    ctx.fillStyle = '#2a1252'; for (let i = 0; i < N; i++) if (top[i] && top[i + 1] && hor[i] && hor[i + 1]) { ctx.beginPath(); ctx.moveTo(...top[i]); ctx.lineTo(...top[i + 1]); ctx.lineTo(...hor[i + 1]); ctx.lineTo(...hor[i]); ctx.closePath(); ctx.fill(); }
+    ctx.strokeStyle = 'rgba(170,100,255,.75)'; ctx.lineWidth = 2; ctx.beginPath(); let pen = false; for (let i = 0; i <= N; i++) { if (!top[i]) { pen = false; continue; } if (pen) ctx.lineTo(...top[i]); else ctx.moveTo(...top[i]); pen = true; } ctx.stroke();
+    // the ground: everything under the horizon line
+    const pts = hor.filter(Boolean), hc = toCam(...dirOf(yaw, 0)), yh = hc[2] > .05 ? proj(hc)[1] : H / 2, gg = ctx.createLinearGradient(0, yh, 0, yh + 440); gg.addColorStop(0, '#5a1f78'); gg.addColorStop(1, '#14061f'); ctx.fillStyle = gg;
+    if (pts.length > 1) { ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]); for (const q of pts) ctx.lineTo(q[0], q[1]); ctx.lineTo(pts[pts.length - 1][0], 6000); ctx.lineTo(pts[0][0], 6000); ctx.closePath(); ctx.fill(); } else if (pitch < 0) ctx.fillRect(0, 0, W, H);
+    // a glowing grid on the ground: this is what slides past when you fly
+    const S = 360, R = 4300, gx0 = Math.floor((pos[0] - R) / S) * S, gz0 = Math.floor((pos[2] - R) / S) * S, n = Math.ceil(2 * R / S); ctx.lineWidth = 1.3;
+    for (let i = 0; i <= n; i++) { let pa = null, pb = null; for (let j = 0; j <= n; j++) { const ca = wc(gx0 + i * S, -ALT, gz0 + j * S), cb = wc(gx0 + j * S, -ALT, gz0 + i * S); if (pa) seg3(pa, ca); if (pb) seg3(pb, cb); pa = ca; pb = cb; } }
+    // mountains, far to near
+    const ms = PEAKS.map(pk => [Math.hypot(pk[0] - pos[0], pk[1] - pos[2]), pk]).sort((a, b) => b[0] - a[0]);
+    for (const [dist, [px, pz, br, ht]] of ms) { if (dist > 9500) continue; const apex = wc(px, -ALT + ht, pz), base = []; for (let k = 0; k < 7; k++) { const a = k / 7 * TAU + px * .01; base.push(wc(px + Math.cos(a) * br, -ALT, pz + Math.sin(a) * br)); }
+      const faces = []; for (let k = 0; k < 7; k++) { const b1 = base[k], b2 = base[(k + 1) % 7]; faces.push([(apex[2] + b1[2] + b2[2]) / 3, b1, b2, k]); } faces.sort((a, b) => b[0] - a[0]);
+      for (const [, b1, b2, k] of faces) { if (apex[2] < 40 || b1[2] < 40 || b2[2] < 40) continue; const pa = proj(apex), p1 = proj(b1), p2 = proj(b2); ctx.fillStyle = k % 2 ? '#1c0a38' : '#2f1260'; ctx.strokeStyle = 'rgba(255,100,225,.85)'; ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(pa[0], pa[1]); ctx.lineTo(p1[0], p1[1]); ctx.lineTo(p2[0], p2[1]); ctx.closePath(); ctx.fill(); ctx.stroke(); } }
+  }
+  function drawRings() {
+    TR.rings.forEach((r, i) => { const c = wc(...r.p), act = i === TR.ri && !r.done, d = Math.hypot(c[0], c[1], c[2]), col = r.done ? '#5dffa0' : act ? '#ffd23d' : '#5ff0ff';
+      if (c[2] > 20) { const q = proj(c), R = 110 * F / c[2]; if (q[0] > -R && q[0] < W + R && q[1] > -R && q[1] < H + R) { glow(col, act ? 22 : 8); ctx.globalAlpha = r.done ? .4 : act ? .55 + .45 * Math.sin(time * 6) : .5; ctx.lineWidth = act ? 5 : 3; ctx.beginPath(); ctx.arc(q[0], q[1], R, 0, TAU); ctx.stroke(); ctx.lineWidth = 2; ctx.beginPath(); ctx.arc(q[0], q[1], R * .72, 0, TAU); ctx.stroke(); ctx.globalAlpha = 1; ctx.shadowBlur = 0; ctx.fillStyle = col; ctx.font = '700 13px "Share Tech Mono", monospace'; ctx.textAlign = 'center'; ctx.fillText(String(i + 1) + '  ' + Math.round(d), q[0], q[1] - R - 10); return; } }
+      if (act) { const ang = Math.atan2(-c[1], c[0]), ex = W / 2 + Math.cos(ang) * (W * .38), ey = H / 2 + Math.sin(ang) * (H * .36); ctx.shadowBlur = 0; ctx.fillStyle = col; ctx.font = '12px "Share Tech Mono", monospace'; ctx.textAlign = 'center'; ctx.fillText('RING ' + (i + 1) + '  ' + Math.round(d), ex - Math.cos(ang) * 50, ey - Math.sin(ang) * 50 + 4); glow(col, 12); ctx.lineWidth = 5; ctx.beginPath(); ctx.moveTo(ex + Math.cos(ang + 2.4) * 18, ey + Math.sin(ang + 2.4) * 18); ctx.lineTo(ex + Math.cos(ang) * 14, ey + Math.sin(ang) * 14); ctx.lineTo(ex + Math.cos(ang - 2.4) * 18, ey + Math.sin(ang - 2.4) * 18); ctx.stroke(); ctx.shadowBlur = 0; } });
+  }
+  function trainHud() {
+    const st = TSTEPS[TR.step]; if (!st) return; ctx.save(); ctx.shadowBlur = 0; const bw = W * .62, bx = (W - bw) / 2, by = H * .125, bh = 92;
+    ctx.fillStyle = 'rgba(4,16,40,.86)'; ctx.fillRect(bx, by, bw, bh); ctx.strokeStyle = '#ffb23d'; ctx.lineWidth = 2; ctx.strokeRect(bx, by, bw, bh);
+    ctx.textAlign = 'left'; ctx.fillStyle = '#ffb23d'; ctx.font = '700 15px "Share Tech Mono", monospace'; ctx.fillText('FLIGHT TRAINING  ' + (TR.step + 1) + '/' + TSTEPS.length + '   ' + st.t, bx + 14, by + 24);
+    ctx.fillStyle = '#d6e6ff'; ctx.font = '15px "Space Grotesk", sans-serif'; wrap(touchMode ? st.tch : st.kb, bx + 14, by + 48, bw - 28, 19);
+    ctx.fillStyle = 'rgba(95,240,255,.18)'; ctx.fillRect(bx, by + bh - 7, bw, 7); ctx.fillStyle = TR.p >= 1 ? '#5dffa0' : '#5ff0ff'; ctx.fillRect(bx, by + bh - 7, bw * clamp(TR.p, 0, 1), 7); ctx.restore();
+  }
+  const placeRings = list => { TR.rings = list.map(([da, dist, dy]) => ({ p: [pos[0] + Math.sin(yaw + da) * dist, clamp(pos[1] + dy, -ALT + 160, 620), pos[2] + Math.cos(yaw + da) * dist], done: false })); TR.ri = 0; };
+  const ringProg = () => { const r = TR.rings[TR.ri]; if (r && Math.hypot(r.p[0] - pos[0], r.p[1] - pos[1], r.p[2] - pos[2]) < 150) { r.done = true; TR.ri++; AU.lock(); AU.chime(); } return TR.rings.length ? TR.rings.filter(q => q.done).length / TR.rings.length : 0; };
+  const spawnAhead = (size, da, dist, dy) => { const d = toWorldDir(Math.sin(da), dy, Math.cos(da)); const l = Math.hypot(...d) || 1; addRock(size, d[0] / l * dist, d[1] / l * dist, d[2] / l * dist, [rnd(-12, 12), rnd(-8, 8), rnd(-12, 12)]); };
+  const spd0 = () => Math.hypot(vel[0], vel[1], vel[2]);
+  const TSTEPS = [
+    { t: 'TURN', say: 'Turn left and right.', tch: 'Push the joystick left and right to turn the ship. Watch the mountains slide past.', kb: 'Push the mouse past the dashed box, or press A and D, to turn. Watch the mountains slide past.', init() { TR.acc = 0; TR.py = yaw; }, prog() { TR.acc += Math.abs(yaw - TR.py); TR.py = yaw; return TR.acc / 2.6; } },
+    { t: 'NOSE UP AND DOWN', say: 'Now point the nose up and down.', tch: 'Push the joystick up to lift the nose and down to dive. The horizon moves the other way.', kb: 'Move the mouse above and below the dashed box, or press Q and E, to tip the nose up and down.', init() { TR.acc = 0; TR.py = pitch; }, prog() { TR.acc += Math.abs(pitch - TR.py); TR.py = pitch; return TR.acc / 1.5; } },
+    { t: 'FLY FORWARD', say: 'Fly through the gold ring.', tch: 'Push the joystick further out to speed up, and steer to the glowing ring. Fly through it.', kb: 'Hold the Up arrow or W to thrust, and steer to the glowing ring. Fly through it.', init() { placeRings([[0, 1500, 0]]); }, prog() { return ringProg(); } },
+    { t: 'STOP', say: 'Now stop the ship.', tch: 'Let go of the joystick and the ship brakes. Bring it to a complete stop.', kb: 'Press the Down arrow or S to brake. Bring the ship to a complete stop.', init() { TR.fast = 0; TR.rings = []; }, prog() { const v = spd0(); if (v > 110) TR.fast = 1; return TR.fast ? (v < 10 ? 1 : .5 * (1 - v / 300)) : 0; } },
+    { t: 'FLY THE COURSE', say: 'Fly through all three rings.', tch: 'Steer through the three rings, one after another. The arrow at the edge points to the next ring.', kb: 'Steer through the three rings in order. The arrow at the edge of the screen points to the next ring.', init() { placeRings([[-.7, 1700, 120], [.2, 3300, 260], [.9, 4700, -40]]); }, prog() { return ringProg(); } },
+    { t: 'AIM AND FIRE', say: 'Shoot the rocks.', tch: 'Hold the FIRE button and steer so the rocks drift under the crosshair. Destroy every rock.', kb: 'Move the cursor over a rock and click, or hold Shift, to fire. Destroy every rock.', init() { TR.rings = []; spawnAhead(2, -.35, 520, .1); spawnAhead(2, .3, 600, -.05); TR.rk = 1; }, prog() { return TR.rk && !rocks.length ? 1 : .2 * (TR.rk || 0); } },
+    { t: 'LOCK AND CHASE', say: 'Lock the practice jet and shoot it down.', tch: 'Tap TARGET to lock the practice jet. Steer the cross onto the blue circle and fire.', kb: 'Press T to lock the practice jet, hold F to swing onto it, and fire at the blue circle.', init() { addJet('run', true, false, 0); const e = jets[jets.length - 1]; e.train = true; e.sp = 100; TR.jk = 1; }, prog() { return TR.jk && !jets.length ? 1 : 0; } },
+    { t: 'SHIELD', say: 'Raise your shield.', tch: 'Hold the SHIELD button for two seconds. Shields soak hits, but your guns go offline while they are up.', kb: 'Hold Space, or the right mouse button, for two seconds to raise the shield.', init() { TR.shield = 0; }, prog() { return TR.shield / 2; } },
+    { t: 'GRENADE', say: 'Blow up the rocks around you with a grenade.', tch: 'Tap BOMB. It destroys everything close to you.', kb: 'Press B. A grenade destroys everything close to you.', init() { grenades = 5; TR.bombs = 0; spawnAhead(2, -.5, 260, 0); spawnAhead(2, .4, 300, .1); spawnAhead(2, 0, 340, -.1); }, prog() { return TR.bombs >= 1 ? 1 : 0; } },
+    { t: 'TURN AROUND', say: 'Spin around fast.', tch: 'Tap 180. The ship spins to face the other way, handy when something is on your tail.', kb: 'Press X to spin the ship around fast, handy when something is on your tail.', init() { TR.flips = 0; }, prog() { return TR.flips >= 1 ? 1 : 0; } }
+  ];
+  function startTraining() {
+    rocks.length = jets.length = ebolts.length = shots.length = sparks.length = blasts.length = 0; target = null; pos = [0, 0, 0]; vel = [0, 0, 0]; yaw = pitch = 0; hull = 100; energy = 100; grenades = 5; shieldLock = false; flipT = 0; throttle = 0; over = false; helpOpen = false; warned = {};
+    Object.assign(TR, { on: true, step: 0, started: false, hold: 0, p: 0, acc: 0, rings: [], ri: 0, bombs: 0, flips: 0, shield: 0, fast: 0, rk: 0, jk: 0 }); J.phase = 'train'; J.job = null; rockT = 99;
+    LM = [{ n: 'SUN', az: .5, el: .05, r: .1, t: 'sun', d: dirOf(.5, .05) }]; say('Flight training. Follow the coach at the top of the screen. Press K to skip.', 5, true);
+  }
+  function finishTraining() {
+    TR.on = false; TRAINED = true; try { localStorage.setItem('ck_trained', '1'); } catch (x) {} rocks.length = jets.length = ebolts.length = shots.length = 0; TR.rings = []; target = null; pos = [0, 0, 0]; vel = [0, 0, 0]; yaw = pitch = 0; grenades = 3; AU.chime();
+    resetJ(); startWave(); say('Training complete. Welcome aboard, Captain. The mission begins at Earth.', 6); DR.say('happy', true);
+  }
+  function trainTick(dt) {
+    const st = TSTEPS[TR.step]; if (!st) return; if (!TR.started) { TR.started = true; TR.hold = 0; TR.p = 0; st.init(); say(st.say, 5, true); }
+    TR.p = clamp(st.prog(dt), 0, 1); if (TR.p >= 1) { TR.hold += dt; if (TR.hold > .9) { TR.step++; TR.started = false; AU.chime(); if (TR.step >= TSTEPS.length) finishTraining(); else DR.say('ack', false); } } else TR.hold = 0;
+  }
   function fmtT(sec) { sec = Math.max(0, Math.ceil(sec)); return Math.floor(sec / 60) + ':' + String(sec % 60).padStart(2, '0'); }
   function transitInfo() { if (J.phase !== 'transit') return 'We are at ' + ROUTE[J.i].n + '. Clear ' + (J.need - J.cleared) + ' more wave' + (J.need - J.cleared === 1 ? '' : 's') + ' to move on.'; const r = Math.max(0, Math.ceil(J.dur - J.t)); return (r >= 60 ? Math.floor(r / 60) + ' minute' + (r >= 120 ? 's ' : ' ') + (r % 60 ? 'and ' + r % 60 + ' seconds' : '') : r + ' seconds') + ' to ' + ROUTE[J.i + 1].n + '.'; }
   function buildLM() {
@@ -376,6 +446,7 @@
     buildLM(); startWave(true); AU.chime(); say('Arrived at ' + ROUTE[J.i].n + '. Supplies loaded: hull plus twenty five and one grenade. Hostiles on scope.', 6); DR.say('arrive', true);
   }
   function journey(dt) {
+    if (J.phase === 'train') { trainTick(dt); return; }
     J.warp = Math.max(0, J.warp - dt * .6); if (J.flashW > 0) J.flashW = Math.max(0, J.flashW - dt * 1.2);
     for (const L of LM) { if (L.dest) L.r = .02 + .24 * Math.pow(J.t / J.dur, 1.6); else if (L.orig) L.r = Math.max(.02, .2 * (1 - J.t / J.dur * 1.4)); }
     if (J.phase === 'fight') {
@@ -404,6 +475,7 @@
     // shield: hold Space / SHIELD / right-click. It soaks hits, drains energy, and blocks your guns while up.
     const want = keys.space || mouse.rdown || isHeld('shield'); if (shieldLock && energy >= 30) shieldLock = false;
     shieldOn = want && !shieldLock && energy > 2; if (shieldHit > 0) shieldHit -= dt; if (shieldOn !== shPrev) { AU.shield(shieldOn); shPrev = shieldOn; }
+    if (TR.on && shieldOn) TR.shield += dt;
     if (shieldOn) energy = Math.max(0, energy - 16 * dt); else if (!want) energy = Math.min(100, energy + 13 * dt);
     if (tilt.on && tilt.has) { const [lr, ud] = tiltAxes(), k = v => Math.sign(v) * Math.pow(clamp((Math.abs(v) - 5) / 17, 0, 1), 1.2); yaw += k(lr) * 1.9 * D.turn * dt; pitch = clamp(pitch - k(ud) * 1.3 * D.turn * dt, -1.2, 1.2); }
     { const kt = (keys.yr ? 1 : 0) - (keys.yl ? 1 : 0), kp = (keys.pu ? 1 : 0) - (keys.pd ? 1 : 0); if (kt) yaw += kt * 1.5 * D.turn * dt; if (kp) pitch = clamp(pitch + kp * 1.1 * D.turn * dt, -1.2, 1.2); }
@@ -424,6 +496,7 @@
     const dr = Math.pow(kUp ? .75 : .45, dt); for (let k = 0; k < 3; k++) vel[k] *= dr;
     const vs = Math.hypot(vel[0], vel[1], vel[2]); if (vs > 300) for (let k = 0; k < 3; k++) vel[k] *= 300 / vs;
     for (let k = 0; k < 3; k++) pos[k] += vel[k] * dt;
+    if (TR.on) { if (pos[1] < -ALT + 50) { pos[1] = -ALT + 50; if (vel[1] < 0) vel[1] *= -.25; if (!warned.gnd) { warned.gnd = 1; say('Terrain! Pull up.', 2.5, false); } } else if (pos[1] > -ALT + 140) warned.gnd = 0; const hd = Math.hypot(pos[0], pos[2]); if (hd > 6200) { pos[0] *= 6200 / hd; pos[2] *= 6200 / hd; for (const k of [0, 2]) vel[k] *= .5; if (!warned.edge) { warned.edge = 1; say('Leaving the training area. Turn back.', 3, false); } } else warned.edge = 0; }
     for (const r of rocks) { r.x -= vel[0] * dt; r.y -= vel[1] * dt; r.z -= vel[2] * dt; }
     for (const q of sparks) { q.x -= vel[0] * dt; q.y -= vel[1] * dt; q.z -= vel[2] * dt; }
     for (const e of jets) { e.x -= vel[0] * dt; e.y -= vel[1] * dt; e.z -= vel[2] * dt; }
@@ -458,11 +531,11 @@
         if (e.evade > 0) { e.evade -= dt; steer(e, -to[0] + Math.sin(e.jink) * .8, -to[1] + Math.cos(e.jink * 1.3) * .6, -to[2], 1.6, dt); }
         else { steer(e, to[0] + (e.alien ? Math.sin(e.jink * 1.6) * .35 : 0), to[1] + (e.alien ? Math.cos(e.jink * 1.1) * .3 : 0), to[2], 1.2, dt); if (d < 170) e.evade = 2.4; }
         e.fireT -= dt; const facing = (e.vx * to[0] + e.vy * to[1] + e.vz * to[2]) / e.sp;
-        if (e.evade <= 0 && e.fireT <= 0 && d < 950 && d > 140 && facing > .92) { ebolts.push({ x: e.x, y: e.y, z: e.z, vx: to[0] * 700 + rnd(-30, 30), vy: to[1] * 700 + rnd(-30, 30), vz: to[2] * 700 + rnd(-30, 30), life: 3, alien: e.alien, av: e.av });
+        if (!e.train && e.evade <= 0 && e.fireT <= 0 && d < 950 && d > 140 && facing > .92) { ebolts.push({ x: e.x, y: e.y, z: e.z, vx: to[0] * 700 + rnd(-30, 30), vy: to[1] * 700 + rnd(-30, 30), vz: to[2] * 700 + rnd(-30, 30), life: 3, alien: e.alien, av: e.av });
         if (e.boss) for (const sg of [-1, 1]) ebolts.push({ x: e.x, y: e.y, z: e.z, vx: to[0] * 700 + sg * 90, vy: to[1] * 700 + sg * 40, vz: to[2] * 700, life: 3, alien: true, av: e.av }); e.fireT = (e.alien ? rnd(.8, 1.7) : rnd(1.1, 2.2)) * D.fire; }
       } else if (d > 1700) steer(e, to[0], to[1], to[2], .8, dt);
       else steer(e, -to[0] + Math.sin(e.jink) * .7, -to[1] + Math.cos(e.jink * 1.3) * .5, -to[2], 1.0, dt);
-      e.x += e.vx * D.en * dt; e.y += e.vy * D.en * dt; e.z += e.vz * D.en * dt; e.age = (e.age || 0) + dt; if (e.kind === 'run' && e.age > 20) e.kind = 'attack';
+      e.x += e.vx * D.en * dt; e.y += e.vy * D.en * dt; e.z += e.vz * D.en * dt; e.age = (e.age || 0) + dt; if (e.kind === 'run' && e.age > 20 && !e.train) e.kind = 'attack';
       if (d < 44 && !e.boss) { damage(15); boom(e.x, e.y, e.z, 30, '#ffd27a'); jets.splice(i, 1); }
     }
     incoming = 0;
@@ -481,7 +554,7 @@
     if (!shieldOn && rockCallT <= 0) for (const r of rocks) if (Math.hypot(r.x, r.y, r.z) < 330) { say('Rock close. Raise shields or throw a grenade.', 3.5); rockCallT = 14; break; }
     for (const bl of blasts) bl.t -= dt; blasts = blasts.filter(bl => bl.t > 0);
     const inT = J.phase === 'transit', belt = inT ? ROUTE[J.i].belt : 0;
-    rockT -= dt; if (rockT <= 0) { const cap = inT ? Math.round(3 + 10 * belt) : Math.min(4 + wave, 9); if (rocks.length < cap) spawn(false); rockT = inT ? Math.max(.8, 4.5 - 3.5 * belt) : 7; }
+    if (J.phase !== 'train') rockT -= dt; if (rockT <= 0) { const cap = inT ? Math.round(3 + 10 * belt) : Math.min(4 + wave, 9); if (rocks.length < cap) spawn(false); rockT = inT ? Math.max(.8, 4.5 - 3.5 * belt) : 7; }
     journey(dt);
     shake = Math.max(0, shake - dt); flash = Math.max(0, flash - dt * 1.5); hitT = Math.max(0, hitT - dt);
   }
@@ -521,7 +594,7 @@
   }
   function navHud() {
     ctx.save(); ctx.shadowBlur = 0; ctx.textAlign = 'center'; ctx.font = '700 14px "Share Tech Mono", monospace'; ctx.fillStyle = J.phase === 'transit' ? '#ffd23d' : '#7fa4e0';
-    const txt = J.phase === 'transit' ? 'ETA ' + fmtT(J.dur - J.t) + '  \u25B6  ' + ROUTE[J.i + 1].n : (J.done ? 'JOURNEY COMPLETE' : ROUTE[J.i].n + '   WAVE ' + Math.min(J.need, J.cleared + 1) + '/' + J.need); ctx.fillText(txt, W / 2, H * .045 + 52); ctx.restore();
+    const txt = TR.on ? 'ALT ' + Math.max(0, Math.round(pos[1] + ALT)) + '   SPD ' + Math.round(Math.hypot(vel[0], vel[1], vel[2])) + (pos[1] + ALT < 140 ? '   PULL UP' : '') : J.phase === 'transit' ? 'ETA ' + fmtT(J.dur - J.t) + '  \u25B6  ' + ROUTE[J.i + 1].n : (J.done ? 'JOURNEY COMPLETE' : ROUTE[J.i].n + '   WAVE ' + Math.min(J.need, J.cleared + 1) + '/' + J.need); ctx.fillText(txt, W / 2, H * .045 + 52); ctx.restore();
   }
   function drawScenery() {
     ctx.shadowBlur = 0;
@@ -585,13 +658,13 @@
     ctx.stroke(); ctx.globalAlpha = 1;
   }
   function draw() {
-    ctx.save(); ctx.fillStyle = '#02030a'; ctx.fillRect(0, 0, W, H);
+    ctx.save(); ctx.fillStyle = '#02030a'; ctx.fillRect(0, 0, W, H); if (TR.on) skyTrain();
     if (shake > 0) ctx.translate(rnd(-1, 1) * shake * 16, rnd(-1, 1) * shake * 16);
     // stars (a fixed sphere around us, so turning shows real motion)
-    ctx.shadowBlur = 0; for (const s of stars) { const c = toCam(s[0], s[1], s[2]); if (c[2] <= .05) continue; const p = proj(c); if (p[0] < -4 || p[0] > W + 4 || p[1] < -4 || p[1] > H + 4) continue; ctx.fillStyle = `rgba(190,215,255,${.35 + s[3] * .25})`; ctx.fillRect(p[0], p[1], s[3], s[3]); }
-    if (gridEl.checked) drawGrid(); drawScenery();
+    ctx.shadowBlur = 0; if (!TR.on) for (const s of stars) { const c = toCam(s[0], s[1], s[2]); if (c[2] <= .05) continue; const p = proj(c); if (p[0] < -4 || p[0] > W + 4 || p[1] < -4 || p[1] > H + 4) continue; ctx.fillStyle = `rgba(190,215,255,${.35 + s[3] * .25})`; ctx.fillRect(p[0], p[1], s[3], s[3]); }
+    if (gridEl.checked && !TR.on) drawGrid(); drawScenery(); if (TR.on) { drawTerrain(); drawRings(); }
     // dust: points fixed in space around the ship, so you can see yourself moving
-    for (const d of dust) { const c = toCam(((d[0] - pos[0]) % 1400 + 1400) % 1400 - 700, ((d[1] - pos[1]) % 1400 + 1400) % 1400 - 700, ((d[2] - pos[2]) % 1400 + 1400) % 1400 - 700); if (c[2] < 30) continue; const p = proj(c); if (p[0] < 0 || p[0] > W || p[1] < 0 || p[1] > H) continue; const sz = clamp(260 / c[2], .8, 3); ctx.fillStyle = 'rgba(160,200,255,.45)'; ctx.fillRect(p[0], p[1], sz, sz); }
+    if (!TR.on) for (const d of dust) { const c = toCam(((d[0] - pos[0]) % 1400 + 1400) % 1400 - 700, ((d[1] - pos[1]) % 1400 + 1400) % 1400 - 700, ((d[2] - pos[2]) % 1400 + 1400) % 1400 - 700); if (c[2] < 30) continue; const p = proj(c); if (p[0] < 0 || p[0] > W || p[1] < 0 || p[1] > H) continue; const sz = clamp(260 / c[2], .8, 3); ctx.fillStyle = 'rgba(160,200,255,.45)'; ctx.fillRect(p[0], p[1], sz, sz); }
     // rocks, far to near
     const list = rocks.map(r => [Math.hypot(r.x, r.y, r.z), r]).sort((a, b) => b[0] - a[0]); for (const [, r] of list) drawRock(r);
     for (const e of jets) drawJet(e);
@@ -623,7 +696,7 @@
       ctx.strokeStyle = `rgba(120,255,190,${.25 + (shieldHit > 0 ? .5 : 0)})`; ctx.lineWidth = 2; for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.arc(W / 2, H / 2, H * (.62 + .03 * Math.abs(i)), 0, TAU); ctx.stroke(); } }
     // red hit wash
     if (flash > 0) { ctx.fillStyle = `rgba(255,60,70,${flash * .35})`; ctx.fillRect(0, 0, W, H); }
-    if (viewMode === 'chase') chaseShip(); else cockpit(); radar(); reticle(); hud(); compass(); navHud(); warpFx(); txDraw(); touchUI(); computer();
+    if (viewMode === 'chase') chaseShip(); else cockpit(); radar(); reticle(); hud(); compass(); navHud(); if (TR.on) trainHud(); warpFx(); txDraw(); touchUI(); computer();
     if (over) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, 0, W, H); glow('#ff4d5e', 20); ctx.textAlign = 'center'; ctx.font = '700 54px "Space Grotesk", sans-serif'; ctx.fillText('HULL BREACH', W / 2, H / 2 - 6); glow('#d6e6ff', 6); ctx.font = '22px "Share Tech Mono", monospace'; ctx.fillText('SCORE ' + score + '   -   CLICK TO FLY AGAIN', W / 2, H / 2 + 40); }
   }
   function toggleView() { viewMode = viewMode === 'cockpit' ? 'chase' : 'cockpit'; $('viewBtn').textContent = 'View: ' + viewMode; say(viewMode === 'chase' ? 'Chase view. Your ship banks as you turn.' : 'Cockpit view.', 2, false); }
@@ -706,7 +779,7 @@
     ['LANDMARKS', 'The planets, sun, moon and station are far away and never get closer. They just swing across the view when you turn, so use them (and the heading tape at the top) to tell which way you are facing. The faint grid can be switched off under the screen.']];
   function computer() { // onboard computer: short call-outs from the ship, and a help screen you can open any time
     ctx.shadowBlur = 0; ctx.textAlign = 'center';
-    if (msg.t > 0 && !helpOpen && !over && !TX.on) { ctx.globalAlpha = Math.min(1, msg.t * 2); ctx.fillStyle = 'rgba(4,16,40,.8)'; ctx.font = '15px "Share Tech Mono", monospace'; const w = Math.min(W * .7, ctx.measureText(msg.text).width + 70); ctx.fillRect(W / 2 - w / 2, H * .205, w, 34); ctx.strokeStyle = '#27508f'; ctx.lineWidth = 1.5; ctx.strokeRect(W / 2 - w / 2, H * .205, w, 34); ctx.fillStyle = '#5ff0ff'; ctx.fillText(msg.text, W / 2, H * .205 + 22); ctx.globalAlpha = 1; }
+    if (msg.t > 0 && !helpOpen && !over && !TX.on && !TR.on) { ctx.globalAlpha = Math.min(1, msg.t * 2); ctx.fillStyle = 'rgba(4,16,40,.8)'; ctx.font = '15px "Share Tech Mono", monospace'; const w = Math.min(W * .7, ctx.measureText(msg.text).width + 70); ctx.fillRect(W / 2 - w / 2, H * .205, w, 34); ctx.strokeStyle = '#27508f'; ctx.lineWidth = 1.5; ctx.strokeRect(W / 2 - w / 2, H * .205, w, 34); ctx.fillStyle = '#5ff0ff'; ctx.fillText(msg.text, W / 2, H * .205 + 22); ctx.globalAlpha = 1; }
     if (!helpOpen) return;
     ctx.fillStyle = 'rgba(2,6,18,.92)'; ctx.fillRect(W * .1, H * .08, W * .8, H * .72); glow('#5ff0ff', 12); ctx.strokeStyle = '#5ff0ff'; ctx.lineWidth = 2; ctx.strokeRect(W * .1, H * .08, W * .8, H * .72); ctx.shadowBlur = 0;
     ctx.textAlign = 'left'; ctx.fillStyle = '#5ff0ff'; ctx.font = '700 26px "Space Grotesk", sans-serif'; ctx.fillText('ONBOARD COMPUTER', W * .13, H * .165);
@@ -895,7 +968,8 @@
   $('viewBtn').addEventListener('click', toggleView);
   { const df = $('diff'); df.value = D === DIFFS.hard ? 'hard' : D === DIFFS.normal ? 'normal' : 'easy'; df.addEventListener('change', () => { D = DIFFS[df.value]; try { localStorage.setItem('ck_diff', df.value); } catch (x) {} say('Difficulty ' + df.value + '.', 2, false); df.blur(); });
     const sc = $('sec'); ROUTE.forEach((r, i) => { const o = document.createElement('option'); o.value = i; o.textContent = r.n; sc.append(o); });
-    sc.addEventListener('change', () => { const i = +sc.value; if (i === 0) reset(); else { J.i = i - 1; J.phase = 'fight'; arrive(); } sc.blur(); });
+    { const o = document.createElement('option'); o.value = 't'; o.textContent = 'TRAINING'; sc.append(o); $('skipTr').addEventListener('click', () => { if (TR.on) finishTraining(); $('skipTr').blur(); }); }
+    sc.addEventListener('change', () => { if (sc.value === 't') { startTraining(); sc.blur(); return; } const i = +sc.value; if (i === 0) reset(); else { J.i = i - 1; J.phase = 'fight'; arrive(); } sc.blur(); });
     $('hypBtn').addEventListener('click', () => { if (J.phase === 'fight' && !J.done) { J.job = null; J.cleared = J.need; jets.length = 0; beginTransit(); } $('hypBtn').blur(); });
     $('skipBtn').addEventListener('click', () => { if (J.phase === 'transit') J.t = Math.max(J.t, J.dur - 7); $('skipBtn').blur(); }); } $('sfxon').addEventListener('change', () => ctxAudio()); addEventListener('pointerdown', () => ctxAudio(), { once: true }); addEventListener('keydown', () => ctxAudio(), { once: true });
   const vz = $('viz'), vx = vz.getContext('2d'), vbuf = new Uint8Array(32);
@@ -910,9 +984,9 @@
     setW('mThr', Math.round(clamp(sp / 6, 0, 100))); setT('vThr', Math.round(throttle * 100) + '%'); setT('vBomb', '●'.repeat(grenades) + '○'.repeat(Math.max(0, 5 - grenades))); setT('vScore', String(score).padStart(6, '0')); setT('vWave', ROUTE[J.i].n.slice(0, 7));
     setT('vHdg', String(Math.round(((yaw % TAU) + TAU) % TAU / TAU * 360)).padStart(3, '0')); setT('vSpd', String(sp));
     const rc = rocks.some(r => Math.hypot(r.x, r.y, r.z) < 330);
-    if (pc.sec !== J.i) { pc.sec = J.i; $('sec').value = String(J.i); }
-    setT('nvLoc', J.phase === 'transit' ? 'HYPERSPACE' : ROUTE[J.i].n); setT('nvObj', J.phase === 'transit' ? 'Survive the trip. ETA ' + fmtT(J.dur - J.t) : J.done ? 'Journey complete' : 'Destroy hostiles: wave ' + Math.min(J.need, J.cleared + 1) + ' of ' + J.need);
-    setT('nvNext', ROUTE[J.i + 1] ? (J.phase === 'transit' ? ROUTE[J.i + 1].n : ROUTE[J.i + 1].n + ' (after ' + J.need + ' waves)') : '-'); setW('mNav', Math.round(J.phase === 'transit' ? J.t / J.dur * 100 : (J.cleared + (J.waveLive ? .4 : 0)) / J.need * 100));
+    { const sv = TR.on ? 't' : J.i; if (pc.sec !== sv) { pc.sec = sv; $('sec').value = String(sv); } }
+    setT('nvLoc', TR.on ? 'TRAINING' : J.phase === 'transit' ? 'HYPERSPACE' : ROUTE[J.i].n); setT('nvObj', TR.on ? 'Step ' + (TR.step + 1) + ' of ' + TSTEPS.length + ': ' + (TSTEPS[TR.step] ? TSTEPS[TR.step].t : '') : J.phase === 'transit' ? 'Survive the trip. ETA ' + fmtT(J.dur - J.t) : J.done ? 'Journey complete' : 'Destroy hostiles: wave ' + Math.min(J.need, J.cleared + 1) + ' of ' + J.need);
+    setT('nvNext', TR.on ? 'EARTH (the mission)' : ROUTE[J.i + 1] ? (J.phase === 'transit' ? ROUTE[J.i + 1].n : ROUTE[J.i + 1].n + ' (after ' + J.need + ' waves)') : '-'); setW('mNav', TR.on ? Math.round((TR.step + TR.p) / TSTEPS.length * 100) : Math.round(J.phase === 'transit' ? J.t / J.dur * 100 : (J.cleared + (J.waveLive ? .4 : 0)) / J.need * 100));
     if (pc.route !== J.i + J.phase + J.done) { pc.route = J.i + J.phase + J.done; $('route').innerHTML = ROUTE.map((q, k) => '<span class="' + (k < J.i || (J.done && k === J.i) ? 'done' : k === J.i ? 'cur' : '') + '" title="' + q.n + '">' + q.n.slice(0, 3) + '</span>').join(''); }
     lamp('lInc', !!incoming); lamp('lSix', sixT > .6); lamp('lRock', rc); lamp('lHull', hull < 30 && hull > 0); lamp('lShl', false, shieldOn); lamp('lTgt', false, !!target); setT('lTgt', target ? (target.alien ? 'LOCK: ' + alname(target) : target.kind === 'attack' ? 'LOCK: HUNTER' : 'LOCK: RUNNER') : 'NO LOCK'); }
 
@@ -923,6 +997,7 @@
   const bearing = e => { const [cx, cy2, cz] = toCam(e.x, e.y, e.z), d = Math.round(Math.hypot(e.x, e.y, e.z)); let w; if (cz < 0 && Math.abs(cx) < Math.abs(cz) * .8 && Math.abs(cy2) < Math.abs(cz) * .8) w = 'directly behind you'; else { const lr = Math.abs(cx) < Math.abs(cz) * .2 && cz > 0 ? '' : cx > 0 ? 'right' : 'left', ud = Math.abs(cy2) < Math.abs(cz) * .2 && cz > 0 ? '' : cy2 > 0 ? 'up' : 'down'; w = (cz < 0 ? 'behind, ' : 'ahead, ') + ([lr, ud].filter(Boolean).join(' and ') || 'dead centre'); } return w + ', ' + d + ' units'; };
   const nearest = list => list.slice().sort((a, b) => Math.hypot(a.x, a.y, a.z) - Math.hypot(b.x, b.y, b.z))[0];
   function advise() {
+    if (TR.on) return 'You are in flight training. Follow the coach box at the top of the screen. Step ' + (TR.step + 1) + ' of ' + TSTEPS.length + '.';
     const rn = nearest(rocks), jn = nearest(jets), parts = [];
     if (over) return 'The ship is lost, Captain. Press Restart and we will go again.';
     if (hull < 30) parts.push('Hull is critical. Hold space to raise shields and stay behind them until the field is quiet.');
@@ -979,7 +1054,7 @@
       rec.onresult = ev => { const t = ev.results[0][0].transcript; aria(t); }; rec.onerror = ev => { if (ev.error === 'not-allowed') alog('sh', 'Microphone blocked. Allow it in the browser address bar to talk to ARIA.'); };
       rec.onend = () => { live = false; mic.classList.remove('live'); mic.textContent = 'MIC'; }; try { rec.start(); } catch (x) {} }); } }
   RAD.init();
-  window.G = Object.assign(window.G || {}, { RAD, aria, AU, advise, J, ROUTE, beginTransit, arrive, addJet, jets, rocks, DR, buildLM, TX, tilt, getYaw: () => yaw, setYaw: v => { yaw = v; }, toggleView });
+  window.G = Object.assign(window.G || {}, { RAD, aria, AU, advise, J, ROUTE, beginTransit, arrive, addJet, jets, rocks, DR, buildLM, TX, tilt, TR, TSTEPS, startTraining, finishTraining, getPos: () => pos, getVel: () => vel, fire, press, getYaw: () => yaw, setYaw: v => { yaw = v; }, toggleView });
   let last = performance.now();
   function loop(t) { if (arrowShown && !warned.arrows && time > 4) { warned.arrows = 1; say('Arrows at the screen edge point to things you cannot see. Turn toward them.', 6); } const dt = Math.min(.05, (t - last) / 1000); last = t; update(dt); draw(); AU.tick(dt); panel(dt); viz(); requestAnimationFrame(loop); }
   reset(); requestAnimationFrame(loop);
