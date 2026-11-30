@@ -199,13 +199,13 @@
   const stick = { on: false, id: null, ox: 0, oy: 0, x: 0, y: 0 };
   const STICK = { x: W * .15, y: H * .72, R: 110 }; // the on-screen joystick: bottom left, under the left thumb
   const BTNS = [
-    { id: 'fire', x: W * .89, y: H * .72, r: 66, col: '#ff4d5e', label: 'FIRE', hold: 1 },
-    { id: 'shield', x: W * .70, y: H * .80, r: 46, col: '#5dffa0', label: 'SHIELD', hold: 1 },
-    { id: 'gren', x: W * .88, y: H * .38, r: 40, col: '#ffd23d', label: 'BOMB' },
-    { id: 'flip', x: W * .70, y: H * .38, r: 38, col: '#5ff0ff', label: '180' },
-    { id: 'tgt', x: W * .72, y: H * .58, r: 38, col: '#ff9cf6', label: 'TARGET' },
-    { id: 'help', x: W * .945, y: H * .085, r: 26, col: '#d6e6ff', label: '?' },
-    { id: 'skiptr', x: W * .82, y: H * .085, r: 26, col: '#ffb23d', label: 'SKIP', show: () => TR.on, up: 1 },
+    { id: 'fire', x: W * .855, y: H * .74, r: 66, col: '#ff4d5e', label: 'FIRE', hold: 1 },
+    { id: 'shield', x: W * .945, y: H * .80, r: 46, col: '#5dffa0', label: 'SHIELD', hold: 1 },
+    { id: 'gren', x: W * .945, y: H * .31, r: 42, col: '#ffd23d', label: 'BOMB' },
+    { id: 'flip', x: W * .945, y: H * .46, r: 38, col: '#5ff0ff', label: '180' },
+    { id: 'tgt', x: W * .945, y: H * .61, r: 38, col: '#ff9cf6', label: 'TARGET' },
+    { id: 'help', x: W * .945, y: H * .115, r: 26, col: '#d6e6ff', label: '?' },
+    { id: 'skiptr', x: W * .945, y: H * .205, r: 24, col: '#ffb23d', label: 'SKIP', show: () => TR.on, up: 1 },
     { id: 'tilt', x: W * .07, y: H * .22, r: 34, col: '#ffb23d', label: 'TILT', lab: () => tilt.on ? 'TILT ON' : 'TILT', up: 1 },
     { id: 'zero', x: W * .07, y: H * .35, r: 28, col: '#5ff0ff', label: 'ZERO', show: () => tilt.on, up: 1 },
     { id: 'flipLR', x: W * .17, y: H * .22, r: 28, col: '#d6e6ff', label: 'L/R', show: () => tilt.on, up: 1 },
@@ -524,16 +524,17 @@
     shieldOn = want && !shieldLock && energy > 2; if (shieldHit > 0) shieldHit -= dt; if (shieldOn !== shPrev) { AU.shield(shieldOn); shPrev = shieldOn; }
     if (TR.on && shieldOn) TR.shield += dt;
     if (shieldOn) energy = Math.max(0, energy - 16 * dt); else if (!want) energy = Math.min(100, energy + 13 * dt);
-    if (tilt.on && tilt.has) { const [lr, ud] = tiltAxes(), k = v => Math.sign(v) * Math.pow(clamp((Math.abs(v) - 5) / 17, 0, 1), 1.2); yaw += k(lr) * 1.9 * D.turn * dt; pitch = clamp(pitch - k(ud) * 1.3 * D.turn * dt, -1.2, 1.2); }
-    { const kt = (keys.yr ? 1 : 0) - (keys.yl ? 1 : 0), kp = (keys.pu ? 1 : 0) - (keys.pd ? 1 : 0); if (kt) yaw += kt * 1.5 * D.turn * dt; if (kp) pitch = clamp(pitch + kp * 1.1 * D.turn * dt, -1.2, 1.2); }
-    if (keys.face || isHeld('face')) { let tg = target; if (!tg && jets.length) tg = jets.slice().sort((a, b) => Math.hypot(a.x, a.y, a.z) - Math.hypot(b.x, b.y, b.z))[0]; if (tg) { const c = toCam(tg.x, tg.y, tg.z), ay = Math.atan2(c[0], c[2]), ap = Math.atan2(c[1], Math.hypot(c[0], c[2])); yaw += clamp(ay * 3, -2.2, 2.2) * dt; pitch = clamp(pitch + clamp(ap * 3, -1.6, 1.6) * dt, -1.2, 1.2); } }
+    if (tilt.on && tilt.has) { const [lr, ud] = tiltAxes(), k = v => Math.sign(v) * Math.pow(clamp((Math.abs(v) - 5) / 17, 0, 1), 1.2); yaw += k(lr) * 1.9 * D.turn * dt; pitch = clamp(pitch - k(ud) * 1.3 * D.turn * dt, -.9, .9); }
+    { const kt = (keys.yr ? 1 : 0) - (keys.yl ? 1 : 0), kp = (keys.pu ? 1 : 0) - (keys.pd ? 1 : 0); if (kt) yaw += kt * 1.5 * D.turn * dt; if (kp) pitch = clamp(pitch + kp * 1.1 * D.turn * dt, -.9, .9); }
+    if (keys.face || isHeld('face')) { let tg = target; if (!tg && jets.length) tg = jets.slice().sort((a, b) => Math.hypot(a.x, a.y, a.z) - Math.hypot(b.x, b.y, b.z))[0]; if (tg) { const c = toCam(tg.x, tg.y, tg.z), ay = Math.atan2(c[0], c[2]), ap = Math.atan2(c[1], Math.hypot(c[0], c[2])); yaw += clamp(ay * 3, -2.2, 2.2) * dt; pitch = clamp(pitch + clamp(ap * 3, -1.6, 1.6) * dt, -.9, .9); } }
     // turning: only when the cursor is out past the aim box
     if (touchMode) {
-      if (stick.on) { const dx = (stick.x - stick.ox) / STICK.R, dy = (stick.y - stick.oy) / STICK.R, m = Math.hypot(dx, dy), k = m < .14 ? 0 : Math.min(1, m) ** 1.3; if (!(tilt.on && tilt.has)) { yaw += dx / (m || 1) * k * 1.9 * D.turn * dt; pitch = clamp(pitch - dy / (m || 1) * k * 1.3 * D.turn * dt, -1.2, 1.2); } throttle = clamp((Math.min(1, m) - .22) / .7, 0, 1); } else throttle = 0; // push the stick further and the ship also speeds up; let go and it brakes
+      if (stick.on) { const dx = (stick.x - stick.ox) / STICK.R, dy = (stick.y - stick.oy) / STICK.R, m = Math.hypot(dx, dy), k = m < .14 ? 0 : Math.min(1, m) ** 1.3; if (!(tilt.on && tilt.has)) { yaw += dx / (m || 1) * k * 1.9 * D.turn * dt; pitch = clamp(pitch - dy / (m || 1) * k * 1.3 * D.turn * dt, -.9, .9); } throttle = clamp((Math.min(1, m) - .22) / .7, 0, 1); } else throttle = 0; // push the stick further and the ship also speeds up; let go and it brakes
     } else if (mouse.in && !(tilt.on && tilt.has)) {
       const dx = mouse.x - W / 2, dy = mouse.y - H / 2, ox = Math.max(0, Math.abs(dx) - BOX.w) / (W / 2 - BOX.w), oy = Math.max(0, Math.abs(dy) - BOX.h) / (H / 2 - BOX.h);
-      yaw += Math.sign(dx) * Math.min(1, ox) ** 1.5 * 1.9 * D.turn * dt; pitch = clamp(pitch - Math.sign(dy) * Math.min(1, oy) ** 1.5 * 1.3 * D.turn * dt, -1.2, 1.2);
+      yaw += Math.sign(dx) * Math.min(1, ox) ** 1.5 * 1.9 * D.turn * dt; pitch = clamp(pitch - Math.sign(dy) * Math.min(1, oy) ** 1.5 * 1.3 * D.turn * dt, -.9, .9);
     }
+    if (touchMode && !stick.on && !(tilt.on && tilt.has) && Math.abs(pitch) > .002) pitch += (0 - pitch) * Math.min(1, dt * 0.9); // let go and the nose settles back level
     if (flipT > 0) { const st = Math.min(flipT, dt); yaw += Math.PI * st / .35; flipT -= dt; } // turn-around
     // thrust: Up pushes the ship the way you are looking, Down brakes (and backs up). The rocks and dust slide past instead.
     const fwd = toWorldDir(0, 0, 1); let kUp = keys.up, kDn = keys.down;
@@ -794,9 +795,9 @@
     const g = ctx.createRadialGradient(W / 2, H / 2, H * .35, W / 2, H / 2, H * .95); g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,.55)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H);
   }
   function radar() { // the whole sphere, flattened: ahead is up, behind is down
-    const cx = W / 2, cyy = H - 112, R = 80, RANGE = 1400; ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(2,10,24,.88)'; ctx.beginPath(); ctx.arc(cx + 0, cyy, R + 5, 0, TAU); ctx.fill(); ctx.strokeStyle = '#2a4a92'; ctx.lineWidth = 3; ctx.stroke();
+    const cx = W / 2, cyy = H - 112, R = touchMode ? 90 : 80, RANGE = 1400; ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(2,10,24,.88)'; ctx.beginPath(); ctx.arc(cx + 0, cyy, R + 5, 0, TAU); ctx.fill(); ctx.strokeStyle = '#2a4a92'; ctx.lineWidth = 3; ctx.stroke();
     ctx.strokeStyle = '#27508f'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.arc(cx, cyy, R, 0, TAU); ctx.moveTo(cx - R, cyy); ctx.lineTo(cx + R, cyy); ctx.moveTo(cx, cyy - R); ctx.lineTo(cx, cyy + R); ctx.stroke(); ctx.beginPath(); ctx.arc(cx, cyy, R * .5, 0, TAU); ctx.stroke();
-    ctx.fillStyle = 'rgba(95,240,255,.12)'; ctx.beginPath(); ctx.moveTo(cx, cyy); ctx.arc(cx, cyy, R, -Math.PI / 2 - .62, -Math.PI / 2 + .62); ctx.closePath(); ctx.fill(); // the cone you can see
+    ctx.fillStyle = Math.abs(pitch) > .45 ? 'rgba(255,178,61,.12)' : 'rgba(95,240,255,.12)'; ctx.beginPath(); ctx.moveTo(cx, cyy); ctx.arc(cx, cyy, R, -Math.PI / 2 - .62, -Math.PI / 2 + .62); ctx.closePath(); ctx.fill(); // the cone you can see
     for (const r of rocks) {
       const a = Math.cos(yaw), b = Math.sin(yaw), lx = r.x * a - r.z * b, lz = r.x * b + r.z * a, d = Math.hypot(r.x, r.y, r.z); 
       const px = cx + lx / RANGE * R, pz = cyy - lz / RANGE * R, behind = lz < 0, near = d < 650;
@@ -808,7 +809,24 @@
     for (const sa of sats) { const a = Math.cos(yaw), b = Math.sin(yaw), lx = sa.x * a - sa.z * b, lz = sa.x * b + sa.z * a; let px = cx + lx / RANGE * R, pz = cyy - lz / RANGE * R; const dd = Math.hypot(px - cx, pz - cyy); if (dd > R - 6) { px = cx + (px - cx) / dd * (R - 6); pz = cyy + (pz - cyy) / dd * (R - 6); } ctx.shadowBlur = 0; ctx.strokeStyle = '#bfe'; ctx.lineWidth = 2; ctx.strokeRect(px - 4, pz - 4, 8, 8); }
     ctx.shadowBlur = 0; ctx.fillStyle = '#7f93c4'; ctx.font = '11px "Share Tech Mono", monospace'; ctx.textAlign = 'center'; ctx.fillText('AHEAD', cx, cyy - R - 10); ctx.fillText('BEHIND', cx, cyy + R + 18);
     ctx.fillStyle = '#ffd23d'; ctx.beginPath(); ctx.moveTo(cx, cyy - 8); ctx.lineTo(cx - 5, cyy + 5); ctx.lineTo(cx + 5, cyy + 5); ctx.fill(); // you
+    elevScope(cx, cyy, R);
     ctx.font = '12px "Share Tech Mono", monospace'; ctx.fillStyle = target ? '#ffe066' : '#6f85b8'; ctx.textAlign = 'left'; ctx.fillText(target ? 'LOCK ' + Math.round(Math.hypot(target.x, target.y, target.z)) + '  ' + (() => { const c = toCam(target.x, target.y, target.z), ang = Math.round(Math.atan2(c[0], c[2]) * 57.3); return c[2] > 0 && Math.abs(ang) < 20 ? 'AHEAD' : (ang > 0 ? 'RIGHT ' : 'LEFT ') + Math.abs(ang) + '\u00B0'; })() : 'NO LOCK  (T)', cx + R + 18, cyy + 4);
+  }
+  // Side view: the top-down radar cannot show up or down, so this strip does. Middle line = where your nose points, top = above it, bottom = below it.
+  // Dots further right are further away. The dashed line is the level horizon, so you can see when the nose is pitched up or down.
+  function elevScope(cx, cyy, R) {
+    const sw = 40, sx = cx - R - 20 - 40, top = cyy - R, hh = R * 2, mid = cyy, LIM = Math.PI / 3, yOf = a => mid - clamp(a / LIM, -1, 1) * R;
+    ctx.shadowBlur = 0; ctx.fillStyle = 'rgba(2,10,24,.88)'; ctx.fillRect(sx, top, sw, hh); ctx.strokeStyle = '#2a4a92'; ctx.lineWidth = 2; ctx.strokeRect(sx, top, sw, hh);
+    ctx.strokeStyle = '#27508f'; ctx.lineWidth = 1; ctx.beginPath(); ctx.moveTo(sx, mid); ctx.lineTo(sx + sw, mid); ctx.stroke(); // nose level
+    ctx.fillStyle = 'rgba(95,240,255,.10)'; const vy = R * (0.55 / LIM); ctx.fillRect(sx, mid - vy, sw, vy * 2); // roughly what the window shows
+    const hz = toCam(Math.sin(yaw) * 1e4, 0, Math.cos(yaw) * 1e4), ha = Math.atan2(hz[1], Math.hypot(hz[0], hz[2])), hy = yOf(ha);
+    ctx.setLineDash([4, 4]); ctx.strokeStyle = '#ffb23d'; ctx.lineWidth = 1.5; ctx.beginPath(); ctx.moveTo(sx, hy); ctx.lineTo(sx + sw, hy); ctx.stroke(); ctx.setLineDash([]);
+    const dot = (o, col, sz) => { const c = toCam(o.x, o.y, o.z), d = Math.hypot(c[0], c[1], c[2]), el = Math.atan2(c[1], Math.hypot(c[0], c[2])); if (d > 1500) return; const x = sx + 4 + clamp(d / 1400, 0, 1) * (sw - 8), y = yOf(el);
+      glow(col, 6); ctx.fillStyle = col; ctx.fillRect(x - sz, y - sz, sz * 2, sz * 2); };
+    const c2 = r => toCam(r.x, r.y, r.z)[2] < 0 ? '#ffb23d' : '#5ff0ff';
+    for (const r of rocks) dot(r, c2(r), 2); for (const e of jets) dot(e, e.alien ? acol(e) : e.kind === 'attack' ? '#ff5cf0' : '#ffa84d', 3);
+    ctx.shadowBlur = 0; ctx.fillStyle = '#7f93c4'; ctx.font = '10px "Share Tech Mono", monospace'; ctx.textAlign = 'center'; ctx.fillText('UP', sx + sw / 2, top + 11); ctx.fillText('DOWN', sx + sw / 2, top + hh - 4);
+    ctx.fillStyle = Math.abs(pitch) > .45 ? '#ffb23d' : '#6f85b8'; ctx.fillText('NOSE ' + (pitch > .03 ? 'UP ' : pitch < -.03 ? 'DOWN ' : 'LEVEL ') + (Math.abs(pitch) > .03 ? Math.round(Math.abs(pitch) * 57.3) + '\u00B0' : ''), sx + sw / 2, top + hh + 16);
   }
   function reticle() {
     ctx.shadowBlur = 0; ctx.setLineDash([6, 9]); ctx.strokeStyle = 'rgba(95,240,255,.14)'; ctx.lineWidth = 1.5; ctx.strokeRect(W / 2 - BOX.w, H / 2 - BOX.h, BOX.w * 2, BOX.h * 2); ctx.setLineDash([]);
@@ -830,9 +848,26 @@
   }
 
   function wrap(text, x, y, maxW, lh) { const words = text.split(' '); let line = ''; for (const w of words) { const t = line ? line + ' ' + w : w; if (ctx.measureText(t).width > maxW && line) { ctx.fillText(line, x, y); y += lh; line = w; } else line = t; } ctx.fillText(line, x, y); return y + lh; }
+  // button pictures, drawn around (0,0) at size u
+  const ICONS = {
+    gren(u) { // a hand grenade: ridged body, neck, spoon lever and the pull ring
+      ctx.beginPath(); ctx.ellipse(0, u * .22, u * .62, u * .72, 0, 0, TAU); ctx.globalAlpha = .35; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+      ctx.lineWidth = 1.6; ctx.beginPath(); for (const k of [-.3, .3]) { ctx.moveTo(k * u, u * -.35); ctx.lineTo(k * u, u * .79); } for (const k of [.0, .4, .8]) { ctx.moveTo(-u * .55, u * k); ctx.lineTo(u * .55, u * k); } ctx.stroke(); ctx.lineWidth = 3;
+      ctx.beginPath(); ctx.rect(-u * .22, -u * .7, u * .44, u * .3); ctx.stroke(); ctx.beginPath(); ctx.moveTo(u * .22, -u * .62); ctx.lineTo(u * .7, -u * .5); ctx.lineTo(u * .74, -u * .05); ctx.stroke(); // lever
+      ctx.beginPath(); ctx.arc(-u * .42, -u * .68, u * .22, 0, TAU); ctx.stroke(); },
+    shield(u) { ctx.beginPath(); ctx.moveTo(0, -u * .9); ctx.lineTo(u * .75, -u * .6); ctx.lineTo(u * .7, u * .15); ctx.quadraticCurveTo(u * .55, u * .65, 0, u * .95); ctx.quadraticCurveTo(-u * .55, u * .65, -u * .7, u * .15); ctx.lineTo(-u * .75, -u * .6); ctx.closePath(); ctx.globalAlpha = .3; ctx.fill(); ctx.globalAlpha = 1; ctx.stroke();
+      ctx.beginPath(); ctx.moveTo(-u * .3, u * .0); ctx.lineTo(-u * .05, u * .28); ctx.lineTo(u * .35, -u * .25); ctx.stroke(); },
+    fire(u) { ctx.beginPath(); ctx.arc(0, 0, u * .62, 0, TAU); ctx.stroke(); ctx.beginPath(); ctx.moveTo(-u * .95, 0); ctx.lineTo(-u * .3, 0); ctx.moveTo(u * .3, 0); ctx.lineTo(u * .95, 0); ctx.moveTo(0, -u * .95); ctx.lineTo(0, -u * .3); ctx.moveTo(0, u * .3); ctx.lineTo(0, u * .95); ctx.stroke(); ctx.beginPath(); ctx.arc(0, 0, u * .1, 0, TAU); ctx.fill(); },
+    flip(u) { ctx.beginPath(); ctx.arc(0, 0, u * .65, Math.PI * .15, Math.PI * 1.75); ctx.stroke(); ctx.beginPath(); ctx.moveTo(u * .75, -u * .1); ctx.lineTo(u * .55, -u * .55); ctx.lineTo(u * .25, -u * .2); ctx.closePath(); ctx.fill(); },
+    tgt(u) { for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { ctx.beginPath(); ctx.moveTo(sx * u * .85, sy * u * .35); ctx.lineTo(sx * u * .85, sy * u * .85); ctx.lineTo(sx * u * .35, sy * u * .85); ctx.stroke(); } ctx.beginPath(); ctx.arc(0, 0, u * .25, 0, TAU); ctx.fill(); }
+  };
   function touchUI() {
     if (!touchMode || over) return; ctx.lineCap = 'round'; ctx.shadowBlur = 0;
-    for (const b of BTNS) { if (b.show && !b.show()) continue; const on = b.id === 'tilt' ? tilt.on : b.hold ? isHeld(b.id) : (b.id === 'flip' && flipT > 0) || (b.id === 'help' && helpOpen); glow(b.col, on ? 26 : 12); ctx.lineWidth = 4; ctx.globalAlpha = on ? 1 : .78; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); if (on) { ctx.globalAlpha = .35; ctx.fill(); ctx.globalAlpha = 1; } ctx.stroke(); ctx.shadowBlur = 0; ctx.globalAlpha = 1; ctx.fillStyle = b.col; ctx.font = '700 ' + (((b.lab ? b.lab() : b.label).length > 6 ? 13 : (b.lab ? b.lab() : b.label).length > 4 ? 14 : (b.lab ? b.lab() : b.label).length > 2 ? 18 : 22)) + 'px "Space Grotesk", sans-serif'; ctx.fillText(b.lab ? b.lab() : b.label, b.x, b.y + 6); }
+    for (const b of BTNS) { if (b.show && !b.show()) continue; const on = b.id === 'tilt' ? tilt.on : b.hold ? isHeld(b.id) : (b.id === 'flip' && flipT > 0) || (b.id === 'help' && helpOpen), a = b.r * 0.92, lab = b.lab ? b.lab() : b.label, icon = ICONS[b.id];
+      glow(b.col, on ? 26 : 10); ctx.lineWidth = 4; ctx.globalAlpha = on ? 1 : .82; ctx.beginPath(); ctx.roundRect(b.x - a, b.y - a, a * 2, a * 2, a * 0.28); ctx.fillStyle = on ? b.col : 'rgba(4,12,30,.62)'; ctx.fill(); ctx.strokeStyle = b.col; ctx.stroke(); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+      ctx.save(); ctx.translate(b.x, b.y - (icon ? a * 0.16 : 0)); ctx.strokeStyle = on ? '#04121f' : b.col; ctx.fillStyle = on ? '#04121f' : b.col; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
+      if (icon) icon(a * 0.55, on); ctx.restore();
+      ctx.fillStyle = on ? '#04121f' : b.col; const fs = icon ? (lab.length > 6 ? 12 : 13) : (lab.length > 6 ? 13 : lab.length > 4 ? 14 : lab.length > 2 ? 18 : 22); ctx.font = '700 ' + fs + 'px "Space Grotesk", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(lab, b.x, b.y + (icon ? a * 0.78 : 6)); }
     { // the joystick: a fixed base with a knob that follows your thumb
       const R = STICK.R, bx = STICK.x, by = STICK.y; let kx = bx, ky = by, m = 0; if (stick.on) { const dx = stick.x - bx, dy = stick.y - by; m = Math.hypot(dx, dy); const k = m > R ? R / m : 1; kx = bx + dx * k; ky = by + dy * k; m = Math.min(1, m / R); }
       ctx.fillStyle = 'rgba(4,12,30,.55)'; ctx.beginPath(); ctx.arc(bx, by, R + 14, 0, TAU); ctx.fill(); ctx.strokeStyle = stick.on ? 'rgba(95,240,255,.8)' : 'rgba(95,240,255,.45)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(bx, by, R + 14, 0, TAU); ctx.stroke();
