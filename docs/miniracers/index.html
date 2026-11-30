@@ -16,16 +16,15 @@
   :root { --u: clamp(46px, 14.5dvh, 100px); }
   #pads { display:none; position:fixed; inset:0; z-index:4; pointer-events:none; }
   @media (pointer: coarse) { #pads { display:block; } }
-  #padL { position:absolute; left:max(10px, env(safe-area-inset-left)); bottom:max(14px, 8dvh); width:calc(var(--u) * 2.8); height:calc(var(--u) * 2.8); border-radius:50%; pointer-events:auto; touch-action:none;
-    border:3px solid #3fb7ff; background:radial-gradient(circle, rgba(63,183,255,.10), rgba(63,183,255,.26)); box-shadow:0 0 16px #3fb7ff88; opacity:.85; }
-  #padL::before { content:''; position:absolute; inset:28%; border-radius:50%; border:2px dashed rgba(255,138,31,.7); }
-  #knob { position:absolute; top:50%; left:50%; width:calc(var(--u) * 1.15); height:calc(var(--u) * 1.15); margin:calc(var(--u) * -.575) 0 0 calc(var(--u) * -.575); border-radius:50%; background:radial-gradient(circle at 35% 30%, #d8f1ff, #3fb7ff 70%); box-shadow:0 0 16px #3fb7ff; pointer-events:none; }
-  #padR { position:absolute; right:max(12px, env(safe-area-inset-right)); bottom:max(18px, 10dvh); display:flex; flex-direction:column; align-items:flex-end; gap:14px; }
+  #padL { position:absolute; left:max(10px, env(safe-area-inset-left)); bottom:max(14px, 8dvh); width:calc(var(--u) * 2.8); height:calc(var(--u) * 2.8); pointer-events:auto; touch-action:none; opacity:.92; }
+  #wheel { width:100%; height:100%; display:block; pointer-events:none; filter:drop-shadow(0 0 8px #3fb7ff99); }
+  #padR { position:absolute; right:max(12px, env(safe-area-inset-right)); bottom:max(18px, 10dvh); display:flex; flex-direction:column; align-items:flex-end; gap:12px; } #pedals { display:flex; align-items:flex-end; gap:10px; }
   .pad { pointer-events:auto; touch-action:none; border-radius:50%; width:calc(var(--u) * 1.7); height:calc(var(--u) * 1.7); border:3px solid #ff5b5b; background:rgba(255,91,91,.2); color:#fff; font:700 calc(var(--u) * .26)/1 "Courier New", monospace; box-shadow:0 0 14px #ff5b5b88; opacity:.85; padding:0; }
   .pad.small { width:calc(var(--u) * 1.05); height:calc(var(--u) * 1.05); border-color:#ffd23d; background:rgba(255,210,61,.18); box-shadow:0 0 14px #ffd23d88; font-size:calc(var(--u) * .2); }
-  .pad.mid { width:calc(var(--u) * 1.25); height:calc(var(--u) * 1.25); }
-  .pad.gas { width:calc(var(--u) * 1.9); height:calc(var(--u) * 1.9); border-color:#5bff8a; background:rgba(91,255,138,.2); box-shadow:0 0 14px #5bff8a88; font-size:calc(var(--u) * .34); }
-  .pad.on { background:#ff5b5b; opacity:1; } .pad.gas.on { background:#5bff8a; color:#021; }
+  .pad.mid { border-radius:14px; width:calc(var(--u) * 1.1); height:calc(var(--u) * 1.6); }
+  .pad.gas { border-radius:16px; width:calc(var(--u) * 1.4); height:calc(var(--u) * 2.5); border-color:#5bff8a; background:repeating-linear-gradient(0deg, rgba(91,255,138,.28) 0 6px, rgba(91,255,138,.12) 6px 12px); box-shadow:0 0 14px #5bff8a88; font-size:calc(var(--u) * .3); }
+  .pad.mid { background:repeating-linear-gradient(0deg, rgba(255,91,91,.28) 0 6px, rgba(255,91,91,.12) 6px 12px); }
+  .pad.on { background:#ff5b5b; opacity:1; transform:scaleY(.94); } .pad.gas.on { background:#5bff8a; color:#021; }
   #rot { display:none; position:fixed; inset:0; z-index:10; background:#000; color:#9ef; text-align:center; align-items:center; justify-content:center; font:600 22px/1.5 "Courier New", monospace; padding:24px; }
   @media (orientation: portrait) and (pointer: coarse) { #rot { display:flex; } }
 </style>
@@ -34,7 +33,9 @@
 <canvas id="c" width="960" height="720"></canvas>
 <a id="back" href="../arcade/">&lt; ARCADE</a>
 <div id="btns"><button id="bMusic">MUSIC</button><button id="bSfx">SOUND</button><button id="bPause">PAUSE</button></div>
-<div id="pads"><div id="padL"><div id="knob"></div></div><div id="padR"><button id="bHorn" class="pad small">HORN</button><button id="bBrake" class="pad mid">BRAKE</button><button id="bGas" class="pad gas">GAS</button></div></div>
+<div id="pads"><div id="padL"><svg id="wheel" viewBox="-50 -50 100 100"><g id="wheelG"><circle r="42" fill="rgba(10,20,40,.55)" stroke="#3fb7ff" stroke-width="7"/><circle r="42" fill="none" stroke="#8fd8ff" stroke-width="1.5" stroke-dasharray="3 5"/>
+  <path d="M-38 4 L-12 4 L-8 12 M38 4 L12 4 L8 12 M0 12 L0 40" stroke="#3fb7ff" stroke-width="7" stroke-linecap="round" stroke-linejoin="round" fill="none"/><circle r="11" fill="#0b1a3a" stroke="#3fb7ff" stroke-width="3"/><rect x="-3" y="-46" width="6" height="10" fill="#ff8a1f"/></g></svg></div>
+<div id="padR"><button id="bHorn" class="pad small">HORN</button><div id="pedals"><button id="bBrake" class="pad mid">BRAKE</button><button id="bGas" class="pad gas">GAS</button></div></div></div>
 <div id="rot">Turn your phone sideways to race.</div>
 <script>
 'use strict';
@@ -124,7 +125,7 @@ function driveCar(c, ax, ay, dt, cap, thrFix) {
   c.slip = clamp(Math.hypot(hx - c.vx, hy - c.vy) / 90, 0, 1.5) + (c.grass ? 0.2 : 0);
   c.x += c.vx * dt; c.y += c.vy * dt;
 }
-// Player: joystick / left-right keys steer, GAS and BRAKE are their own controls. Hard cornering at speed makes the car slide and screech.
+// Player: steering wheel / left-right keys steer, GAS and BRAKE are their own controls. Hard cornering at speed makes the car slide and screech.
 function driveHuman(c, steer, gas, brake, dt) {
   const sp = c.s / VMAX, vmax = c.grass ? VMAX * 0.5 : VMAX;
   c.a += steer * (3.3 - 1.4 * sp) * clamp(c.s / 55, 0, 1) * dt;
@@ -148,13 +149,12 @@ function toCanvas(e) { const r = cv.getBoundingClientRect(); return [(e.clientX 
 cv.addEventListener('pointerdown', e => { e.preventDefault(); begin(); if (e.pointerType === 'mouse') { if (state === 'title' || state === 'done') start(); return; }
   if (state === 'title' || state === 'done') { start(); return; } if (paused) { togglePause(); return; }
 });
-// The joystick sits on the side of the screen, off the track, and moves the aim target around the car (like Last Line Asteroids).
-const padL = document.getElementById('padL'), knob = document.getElementById('knob');
-function stickMove(e) { const r = padL.getBoundingClientRect(), cx = r.left + r.width / 2, cy = r.top + r.height / 2, R = r.width * 0.36; let dx = e.clientX - cx, dy = e.clientY - cy; const m = Math.hypot(dx, dy);
-  if (m > R) { dx = dx * R / m; dy = dy * R / m; } stick.dx = dx / R * 110; stick.dy = dy / R * 110; stick.mag = Math.min(m, R) / R; knob.style.transform = `translate(${dx}px, ${dy}px)`; }
-padL.addEventListener('pointerdown', e => { e.preventDefault(); begin(); if (state === 'title' || state === 'done') { start(); return; } stick.id = e.pointerId; try { padL.setPointerCapture(e.pointerId); } catch (er) {} stickMove(e); });
-padL.addEventListener('pointermove', e => { if (e.pointerId === stick.id) stickMove(e); });
-const padEnd = e => { if (e.pointerId === stick.id) { stick.id = null; stick.mag = 0; knob.style.transform = ''; } };
+// Steering wheel: put your thumb on it and turn. It springs back to centre when you let go.
+const padL = document.getElementById('padL'), wheelG = document.getElementById('wheelG'); let wheel = 0, wLast = 0; const MAXW = 2.0; // radians of lock (about 115 degrees)
+const wAng = e => { const r = padL.getBoundingClientRect(); return Math.atan2(e.clientY - (r.top + r.height / 2), e.clientX - (r.left + r.width / 2)); };
+padL.addEventListener('pointerdown', e => { e.preventDefault(); begin(); if (state === 'title' || state === 'done') { start(); return; } stick.id = e.pointerId; wLast = wAng(e); try { padL.setPointerCapture(e.pointerId); } catch (er) {} });
+padL.addEventListener('pointermove', e => { if (e.pointerId !== stick.id) return; const a = wAng(e); wheel = clamp(wheel + norm(a - wLast), -MAXW, MAXW); wLast = a; });
+const padEnd = e => { if (e.pointerId === stick.id) stick.id = null; };
 padL.addEventListener('pointerup', padEnd); padL.addEventListener('pointercancel', padEnd);
 const bGas = document.getElementById('bGas');
 bGas.addEventListener('pointerdown', e => { e.preventDefault(); begin(); gasHeld = true; bGas.classList.add('on'); try { bGas.setPointerCapture(e.pointerId); } catch (er) {} });
@@ -171,10 +171,11 @@ addEventListener('keyup', e => { keys[e.code] = false; });
 function begin() { audio(); if (!started) { started = true; setSound(); } }
 function start() { begin(); newRace(); const el = document.documentElement; if (!document.fullscreenElement) { try { const r = (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el); if (r && r.catch) r.catch(() => {}); } catch (e) {} } }
 function togglePause() { if (state === 'race' || state === 'count') paused = !paused; }
-function playerSteer() { const k = ((keys.ArrowRight || keys.KeyD) ? 1 : 0) - ((keys.ArrowLeft || keys.KeyA) ? 1 : 0); if (k) return k; return stick.id !== null ? clamp(stick.dx / 110 * 1.5, -1, 1) : 0; }
+function playerSteer() { const k = ((keys.ArrowRight || keys.KeyD) ? 1 : 0) - ((keys.ArrowLeft || keys.KeyA) ? 1 : 0); if (k) return k; return clamp(wheel / MAXW * 1.15, -1, 1); }
 
 // ---------- Update ----------
 function update(dt) {
+  if (stick.id === null) wheel *= Math.exp(-8 * dt); wheelG.setAttribute('transform', `rotate(${wheel * 180 / Math.PI})`);
   if (paused || state === 'title') return;
   if (state === 'count') { countT -= dt; const n = Math.ceil(countT - 0.6); if (n < lastBeep && n >= 1 && n <= 3) { lastBeep = n; SFX.beep(); }
     if (countT <= 0.6 && lastBeep !== 0) { lastBeep = 0; SFX.go(); state = 'race'; } }
@@ -220,7 +221,7 @@ function draw() {
   const sp = clamp(p.s / VMAX, 0, 1); ctx.fillStyle = 'rgba(0,10,25,.55)'; ctx.fillRect(W - 214, H - 40, 200, 24); ctx.fillStyle = `hsl(${120 - 120 * sp},90%,55%)`; ctx.fillRect(W - 210, H - 36, 192 * sp, 16); text('SPEED', W - 218, H - 22, 13, '#cfe', 'right'); ctx.restore();
   // overlays
   if (state === 'title') { ctx.fillStyle = 'rgba(0,10,25,.62)'; ctx.fillRect(0, 0, W, H); text('MINI RACERS', W / 2, 250, 72, '#ffd23d'); text('ONE TRACK  ·  3 LAPS  ·  BEAT THE 3 COMPUTER CARS', W / 2, 300, 18, '#cfe');
-    text('JOYSTICK STEERS  ·  GAS AND BRAKE ARE THEIR OWN BUTTONS', W / 2, 372, 22, '#fff'); text('TAKE A CORNER TOO FAST AND YOU WILL SLIDE', W / 2, 402, 18, '#7ff');
+    text('TURN THE WHEEL TO STEER  ·  GAS AND BRAKE ARE THEIR OWN BUTTONS', W / 2, 372, 22, '#fff'); text('TAKE A CORNER TOO FAST AND YOU WILL SLIDE', W / 2, 402, 18, '#7ff');
     text('KEYS: UP = GAS, DOWN OR SPACE = BRAKE, LEFT / RIGHT = STEER  ·  H HORN  ·  P PAUSE  ·  M MUTE', W / 2, 438, 14, '#9ab'); text(('ontouchstart' in window ? 'TAP' : 'CLICK OR PRESS ENTER') + ' TO START', W / 2, 520, 28, `hsl(${(performance.now() / 8) % 360},100%,72%)`); }
   if (state === 'count') { const n = Math.ceil(countT - 0.6); if (countT > 0.6) text(String(Math.max(1, n)), W / 2, H / 2 + 20, 130, '#fff'); }
   if (state === 'race' && raceT < 1.2) text('GO!', W / 2, H / 2 + 20, 130, '#6f6');
