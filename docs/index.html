@@ -102,6 +102,7 @@
   <button id="cfgSide"></button>
   <button id="cfgWarp"></button>
   <button id="cfgSolid"></button>
+  <label><span>FLY RING (aim cursor goes past it to thrust)</span><span id="cfgRingV"></span></label><input id="cfgRing" type="range" min="50" max="240">
   <label><span>GAME SOUNDS</span><span id="cfgSfxV"></span></label><input id="cfgSfx" type="range" min="0" max="100">
   <label><span>MUSIC</span><span id="cfgMusV"></span></label><input id="cfgMus" type="range" min="0" max="100">
   <button id="cfgMusic"></button><button class="go" id="cfgClose">RESUME</button></div></div>
@@ -114,9 +115,9 @@ const W = cv.width, H = cv.height, TAU = Math.PI * 2;
 
 // ---------- Audio (tiny WebAudio synth) ----------
 let actx = null, muted = false;
-let volSfx = 1, volMus = 1, swapSides = false, warp = true, solidRocks = false; // settings (saved in the browser)
-try { const v = JSON.parse(localStorage.getItem('ll_settings') || '{}'); if (typeof v.sfx === 'number') volSfx = v.sfx; if (typeof v.mus === 'number') volMus = v.mus; swapSides = !!v.swap; if (typeof v.warp === 'boolean') warp = v.warp; if (typeof v.solid === 'boolean') solidRocks = v.solid; } catch (e) {}
-const saveSettings = () => { try { localStorage.setItem('ll_settings', JSON.stringify({ sfx: volSfx, mus: volMus, swap: swapSides, warp, solid: solidRocks })); } catch (e) {} };
+let volSfx = 1, volMus = 1, swapSides = false, warp = true, solidRocks = false, ringR = 190; // settings (saved in the browser)
+try { const v = JSON.parse(localStorage.getItem('ll_settings') || '{}'); if (typeof v.sfx === 'number') volSfx = v.sfx; if (typeof v.mus === 'number') volMus = v.mus; swapSides = !!v.swap; if (typeof v.warp === 'boolean') warp = v.warp; if (typeof v.solid === 'boolean') solidRocks = v.solid; if (typeof v.ring === 'number') ringR = Math.max(50, Math.min(240, v.ring)); } catch (e) {}
+const saveSettings = () => { try { localStorage.setItem('ll_settings', JSON.stringify({ sfx: volSfx, mus: volMus, swap: swapSides, warp, solid: solidRocks, ring: ringR })); } catch (e) {} };
 function audio() {
   if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
   if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
@@ -312,7 +313,7 @@ function pickSong() { upInput.click(); }
 // ---------- Settings panel: swap controls left/right, game sound volume, music volume ----------
 const cfgEl = document.getElementById('cfg'), $ = id => document.getElementById(id); let cfgPrev = null;
 function cfgSync() { document.body.classList.toggle('swap', swapSides); $('cfgSide').textContent = 'JOYSTICK ON THE ' + (swapSides ? 'RIGHT' : 'LEFT') + '  (TAP TO SWAP)';
-  $('cfgSolid').textContent = 'ROCKS: ' + (solidRocks ? 'SOLID GREY (TAP FOR WIREFRAME)' : 'WIREFRAME (TAP FOR SOLID GREY)'); $('cfgWarp').textContent = 'SECTOR WARP: ' + (warp ? 'ON - FLY OFF AN EDGE TO CHANGE PLACE' : 'OFF - EDGES WRAP AROUND'); $('cfgSfx').value = Math.round(volSfx * 100); $('cfgMus').value = Math.round(volMus * 100); $('cfgSfxV').textContent = Math.round(volSfx * 100) + '%'; $('cfgMusV').textContent = Math.round(volMus * 100) + '%';
+  $('cfgRing').value = ringR; $('cfgRingV').textContent = ringR < 100 ? 'CLOSE' : ringR > 170 ? 'FAR' : 'MEDIUM'; $('cfgSolid').textContent = 'ROCKS: ' + (solidRocks ? 'SOLID GREY (TAP FOR WIREFRAME)' : 'WIREFRAME (TAP FOR SOLID GREY)'); $('cfgWarp').textContent = 'SECTOR WARP: ' + (warp ? 'ON - FLY OFF AN EDGE TO CHANGE PLACE' : 'OFF - EDGES WRAP AROUND'); $('cfgSfx').value = Math.round(volSfx * 100); $('cfgMus').value = Math.round(volMus * 100); $('cfgSfxV').textContent = Math.round(volSfx * 100) + '%'; $('cfgMusV').textContent = Math.round(volMus * 100) + '%';
   $('cfgMusic').textContent = 'MUSIC STYLE: ' + MSNAME[musicStyle] + '  (TAP TO CHANGE)'; }
 function openCfg(on) { if (on === cfgEl.classList.contains('open')) return; cfgEl.classList.toggle('open', on);
   if (on) { cfgPrev = state; if (state === 'play') state = 'pause'; for (const k in keys) keys[k] = false; cfgSync(); } else { if (cfgPrev === 'play' && state === 'pause') state = 'play'; } }
@@ -320,6 +321,7 @@ cfgEl.addEventListener('pointerdown', e => e.stopPropagation()); cfgEl.addEventL
 $('cfgSide').onclick = () => { swapSides = !swapSides; saveSettings(); cfgSync(); };
 $('cfgSolid').onclick = () => { solidRocks = !solidRocks; saveSettings(); cfgSync(); };
 $('cfgWarp').onclick = () => { warp = !warp; sx = sy = 1; for (const k in sectStore) delete sectStore[k]; saveSettings(); cfgSync(); };
+$('cfgRing').oninput = e => { ringR = +e.target.value; saveSettings(); cfgSync(); };
 $('cfgSfx').oninput = e => { volSfx = e.target.value / 100; saveSettings(); cfgSync(); }; $('cfgSfx').onchange = () => { tone(880, 0.12, 'square', 0.06, -600); };
 $('cfgMus').oninput = e => { volMus = e.target.value / 100; saveSettings(); cfgSync(); };
 $('cfgMusic').onclick = () => { cycleMusic(); cfgSync(); }; $('cfgClose').onclick = () => openCfg(false);
@@ -463,7 +465,7 @@ cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return;
 const mouseUp = e => { if (e.pointerType !== 'mouse') return; if (e.button === 2) mouse.r = false; else mouse.l = false; };
 cv.addEventListener('pointerup', mouseUp); cv.addEventListener('pointercancel', () => { mouse.l = mouse.r = false; });
 addEventListener('blur', () => { mouse.l = mouse.r = false; });
-let mFireT = 0; const MOUSE_RING = 190;
+let mFireT = 0; // the fly ring radius is the ringR setting
 // Stop iOS double-tap / pinch zoom ("the screen expands and I can't get out")
 for (const ev of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
 let lastTapT = 0; document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastTapT < 350 && !e.target.closest('#cfg')) e.preventDefault(); lastTapT = n; }, { passive: false });
@@ -517,7 +519,7 @@ let sens = 1, stickMode = 'aim', stickMouse = false, autoMode = 1; const stickOf
 try { const a = +localStorage.getItem('ast-sens'); if (a >= 0 && a < 3 && localStorage.getItem('ast-sens') !== null) sens = a; if (localStorage.getItem('ast-mode') === 'heading') stickMode = 'heading'; const au = localStorage.getItem('ast-auto'); if (au !== null && +au >= 0 && +au < 3) autoMode = +au; } catch (e) {}
 let turnAxis = 0, turnId = null, stickA = 0, stickM = 0, stickOn = false; const turnEl = document.getElementById('turn'), padLEl = document.getElementById('padL');
 function turnSet(e) { const r = turnEl.getBoundingClientRect(), R = r.width / 2 * .78, dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy), k = d > R ? R / d : 1;
-  stickM = Math.min(1, d / R); stickA = Math.atan2(dy, dx); stickOn = stickM > SENS[sens].dead; turnEl.style.setProperty('--tx', dx * k + 'px'); turnEl.style.setProperty('--ty', dy * k + 'px'); turnEl.classList.toggle('thr', stickOn && (stickMode === 'aim' ? stickM * SENS[sens].reach > MOUSE_RING + 8 : stickM > 0.55)); }
+  stickM = Math.min(1, d / R); stickA = Math.atan2(dy, dx); stickOn = stickM > SENS[sens].dead; turnEl.style.setProperty('--tx', dx * k + 'px'); turnEl.style.setProperty('--ty', dy * k + 'px'); turnEl.classList.toggle('thr', stickOn && (stickMode === 'aim' ? stickM * SENS[sens].reach > ringR + 8 : stickM > 0.55)); }
 function turnEnd(e) { if (e && turnId !== e.pointerId) return; turnId = null; stickOn = false; stickM = 0; turnEl.classList.remove('on', 'thr'); turnEl.style.setProperty('--tx', '0px'); turnEl.style.setProperty('--ty', '0px'); }
 padLEl.addEventListener('pointerdown', e => { e.preventDefault(); window.focus(); audio(); touchMode = true; turnId = e.pointerId; turnEl.classList.add('on'); try { padLEl.setPointerCapture(e.pointerId); } catch (err) {} turnSet(e); });
 padLEl.addEventListener('pointermove', e => { if (turnId === e.pointerId) turnSet(e); });
@@ -890,7 +892,7 @@ function update(dt) {
     let mThrust = false;
     if (mouse.on && !kTurn) { // mouse / touchpad: the ship points at the cursor; pull the cursor outside the ring to fly toward it
       const dx = mouse.x - ship.x, dy = mouse.y - ship.y, d = Math.hypot(dx, dy);
-      if (d > 12) { let da = Math.atan2(dy, dx) - ship.a; da = Math.atan2(Math.sin(da), Math.cos(da)); const step = up.turn * turnMul * 1.05 * dt; ship.a += Math.abs(da) < step ? da : Math.sign(da) * step; mThrust = d > MOUSE_RING && Math.abs(da) < 0.7; }
+      if (d > 12) { let da = Math.atan2(dy, dx) - ship.a; da = Math.atan2(Math.sin(da), Math.cos(da)); const step = up.turn * turnMul * 1.05 * dt; ship.a += Math.abs(da) < step ? da : Math.sign(da) * step; mThrust = d > ringR && Math.abs(da) < 0.7; }
     }
     // auto-fire: with the mouse / touchpad, the ship shoots by itself while the cursor is on a rock or saucer and the nose is pointing that way. Click to fire by hand anytime.
     let mAuto = false;
@@ -1235,8 +1237,8 @@ function render() {
     wrapText(subText, W / 2, H - 70, W - 200, 26, 20); ctx.globalAlpha = 1; }
   if (mouse.on && state === 'play' && ship.alive) { // aiming ring and cursor
     ctx.save(); ctx.lineWidth = 1.5; ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(150,230,255,.22)'; ctx.setLineDash([4, 9]);
-    ctx.beginPath(); ctx.arc(ship.x, ship.y, MOUSE_RING, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
-    ctx.strokeStyle = Math.hypot(mouse.x - ship.x, mouse.y - ship.y) > MOUSE_RING ? 'rgba(255,200,100,.9)' : 'rgba(150,255,200,.9)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(ship.x, ship.y, ringR, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = Math.hypot(mouse.x - ship.x, mouse.y - ship.y) > ringR ? 'rgba(255,200,100,.9)' : 'rgba(150,255,200,.9)'; ctx.lineWidth = 2;
     ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 9, 0, TAU); ctx.moveTo(mouse.x - 15, mouse.y); ctx.lineTo(mouse.x - 4, mouse.y); ctx.moveTo(mouse.x + 4, mouse.y); ctx.lineTo(mouse.x + 15, mouse.y); ctx.moveTo(mouse.x, mouse.y - 15); ctx.lineTo(mouse.x, mouse.y - 4); ctx.moveTo(mouse.x, mouse.y + 4); ctx.lineTo(mouse.x, mouse.y + 15); ctx.stroke(); ctx.restore();
   }
   drawVoice();
