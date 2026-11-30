@@ -3,6 +3,10 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, user-scalable=no, viewport-fit=cover">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<meta name="theme-color" content="#000000">
 <title>Cockpit Asteroids</title>
 <style>
   /* Layout: one centered game window, a thin control strip under it, and short notes on how the trackpad scheme works. Neon-on-black, single look by choice. */
@@ -54,6 +58,21 @@
   .route .done { color:#aaffd0; border-color:#2a7a52; } .route .cur { color:#fff; border-color:var(--cy); box-shadow:0 0 8px rgba(95,240,255,.5); }
   #nvObj { color:var(--ink); font:12px var(--mono); }
   @media (max-height:520px) and (pointer:coarse) { header { display:none; } body { padding-block:4px; } .wrap { gap:6px; } #stage { max-width:calc((100vh - 24px) * 16 / 9) !important; width:calc(100% - 20px) !important; margin:8px auto 10px !important; border-radius:14px !important; box-shadow:0 0 0 5px #0a1022, 0 0 0 7px #2a4a92 !important; } #stage::after { border-radius:14px; } }
+  /* Phones and tablets: landscape shows only the game, edge to edge. Portrait asks you to turn the phone. The PANELS button brings back radio, ARIA and the rest. */
+  #fsBtn, #rotMsg { display:none; }
+  @media (pointer:coarse) {
+    body.fs, body.fs html { overflow:hidden; }
+    html:has(body.fs) { overflow:hidden; height:100%; }
+    body.fs { position:fixed; inset:0; padding:0; margin:0; width:100%; height:100%; background:#000; touch-action:none; }
+    body.fs > :not(.wrap):not(#fsBtn):not(#rotMsg):not(script) { display:none !important; }
+    body.fs .wrap > :not(.deck), body.fs .deck > :not(.main), body.fs .main > :not(#stage) { display:none !important; }
+    body.fs .wrap, body.fs .deck, body.fs .main { display:block; margin:0; padding:0; max-width:none; gap:0; }
+    body.fs #stage { position:fixed !important; left:50%; top:50%; transform:translate(-50%,-50%); width:min(100vw, calc(100dvh * 16 / 9)) !important; max-width:none !important; height:auto; aspect-ratio:16/9; margin:0 !important; border-radius:0 !important; box-shadow:none !important; }
+    body.fs #stage::after { border-radius:0; }
+    #fsBtn { display:block; position:fixed; z-index:20; left:max(8px, env(safe-area-inset-left)); bottom:max(8px, env(safe-area-inset-bottom)); font:700 11px var(--ui); letter-spacing:.1em; color:#9fd; background:rgba(5,12,30,.55); border:1px solid #3a6ac0; border-radius:999px; padding:7px 12px; opacity:.6; }
+    body:not(.fs) #fsBtn { opacity:.95; background:#0b1735; }
+    @media (orientation:portrait) { body.fs #rotMsg { display:flex; position:fixed; inset:0; z-index:30; background:#000; color:#9ef; align-items:center; justify-content:center; text-align:center; font:600 22px/1.5 var(--mono); padding:24px; } }
+  }
   @media (max-width:1100px) { .deck { grid-template-columns:1fr; } .col { display:grid; grid-template-columns:repeat(auto-fit,minmax(240px,1fr)); } .under, .rrow { grid-template-columns:1fr; } }
   h1 { font:700 22px/1.2 var(--ui); letter-spacing:.04em; margin:0; text-transform:uppercase; color:var(--cy); text-shadow:0 0 14px rgba(95,240,255,.45); }
   .sub { color:var(--dim); margin:2px 0 0; max-width:62ch; }
@@ -79,6 +98,8 @@
 </style>
 <link rel="stylesheet" href="https://fonts.googleapis.com/css2?family=Space+Grotesk:wght@500;700&family=Share+Tech+Mono&display=swap">
 
+<div id="rotMsg">Turn your phone sideways to fly.<br>The whole screen is the cockpit.</div>
+<button id="fsBtn" type="button">PANELS</button>
 <div class="wrap">
   <header>
     <h1>Cockpit Asteroids</h1>
@@ -1109,6 +1130,16 @@
   let last = performance.now();
   function loop(t) { if (arrowShown && !warned.arrows && time > 4) { warned.arrows = 1; say('Arrows at the screen edge point to things you cannot see. Turn toward them.', 6); } const dt = Math.min(.05, (t - last) / 1000); last = t; update(dt); draw(); AU.tick(dt); panel(dt); viz(); requestAnimationFrame(loop); }
   reset(); requestAnimationFrame(loop);
+})();
+
+// ---- phones/tablets: game-only landscape view ----
+(function () {
+  const coarse = matchMedia('(pointer: coarse)').matches, btn = document.getElementById('fsBtn'); if (!coarse) return;
+  document.body.classList.add('fs');
+  btn.addEventListener('click', () => { const on = document.body.classList.toggle('fs'); btn.textContent = on ? 'PANELS' : 'GAME'; if (!on) scrollTo(0, 0); });
+  const full = () => { const el = document.documentElement; if (document.fullscreenElement || !(el.requestFullscreen || el.webkitRequestFullscreen) || !document.body.classList.contains('fs')) return;
+    try { const r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el); if (r && r.catch) r.catch(() => {}); } catch (e) {} };
+  document.addEventListener('pointerdown', full, { once: true });
 })();
 </script>
 
