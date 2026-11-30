@@ -127,7 +127,7 @@ addEventListener('keydown', e => { begin(); if (['ArrowUp', 'ArrowDown', 'ArrowL
   if (e.code === 'Enter' || e.code === 'Space') { if (state === 'title' || state === 'done') start(); } if (e.code === 'KeyP') togglePause(); if (e.code === 'KeyM') { musicOn = !musicOn; sfxOn = musicOn; setSound(); } });
 addEventListener('keyup', e => { keys[e.code] = false; });
 function begin() { audio(); if (!started) { started = true; setSound(); } }
-function start() { begin(); newRace(); }
+function start() { begin(); newRace(); const el = document.documentElement; if (!document.fullscreenElement) { try { const r = (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el); if (r && r.catch) r.catch(() => {}); } catch (e) {} } }
 function togglePause() { if (state === 'race' || state === 'count') paused = !paused; }
 function playerAim() { const p = cars[0];
   if (stick.id !== null) return [p.x + (stick.dx / 110) * RANGE, p.y + (stick.dy / 110) * RANGE];
