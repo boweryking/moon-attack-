@@ -1,6 +1,6 @@
 // Offline support. The page itself is fetched fresh when online (so updates arrive), sounds and icons are cached the first
 // time they are used. If you replace an audio file, bump VERSION so everyone's cache refreshes.
-const VERSION = 'lastline-v5';
+const VERSION = 'lastline-v6';
 const CORE = ['./', 'index.html', 'manifest.webmanifest', 'icon-180.png', 'icon-192.png', 'icon-512.png'];
 self.addEventListener('install', e => { e.waitUntil(caches.open(VERSION).then(c => c.addAll(CORE)).then(() => self.skipWaiting())); });
 self.addEventListener('activate', e => {

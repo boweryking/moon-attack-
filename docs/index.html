@@ -71,6 +71,7 @@
 <div id="keys"><span><b>Mouse</b>Aim · outside ring = fly</span><span><b>Click</b>Fire (auto on rocks)</span><span><b>Right-click</b>Shield</span><span><b>W A D</b>or <b>←↑→</b></span><span><b>Shift</b>Fire</span><span><b>Space</b>Hold = shield, tap = grenade</span><span><b>⌘</b>Grenade</span><span><b>H</b>Hyperspace</span><span><b>P</b>Pause</span><span><b>M</b>Mute</span><span><b>V</b>Voice</span><span><b>Enter</b>Start</span></div>
 <div id="pads">
   <div id="padT">
+    <button class="pad txt" id="autoPad" data-pad="auto" style="--c:#6f9;--bg:rgba(102,255,153,.20)" aria-label="Auto-fire">AUTO</button>
     <button class="pad txt" id="modePad" data-pad="mode" style="--c:#ffd23d;--bg:rgba(255,210,61,.20)" aria-label="Joystick mode">AIM</button>
     <button class="pad txt" id="sensPad" data-pad="sens" style="--c:#3fb7ff;--bg:rgba(63,183,255,.20)" aria-label="Joystick sensitivity">SENS</button>
         <button class="pad" id="voicePad" data-pad="voice" style="--c:#6f9;--bg:rgba(102,255,153,.20)" aria-label="Voice commands"><svg viewBox="0 0 24 24"><rect class="f" x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg></button>
@@ -432,6 +433,7 @@ function refreshTouch() {
   for (const el of padEls) el.classList.toggle('on', !!padDown[el.dataset.pad]);
 }
 function padTap(n) {
+  if (n === 'auto') { autoMode = (autoMode + 1) % 3; try { localStorage.setItem('ast-auto', autoMode); } catch (e) {} return; }
   if (n === 'sens') { sens = (sens + 1) % 3; try { localStorage.setItem('ast-sens', sens); } catch (e) {} return; }
   if (n === 'mode') { stickMode = stickMode === 'aim' ? 'heading' : 'aim'; stickOff.x = stickOff.y = 0; if (stickMouse) { mouse.on = false; stickMouse = false; } try { localStorage.setItem('ast-mode', stickMode); } catch (e) {} return; }
   if (n === 'voice') return voiceToggle();
@@ -458,8 +460,9 @@ padsEl.addEventListener('contextmenu', e => e.preventDefault());
 // Joystick: aim it where you want the ship to point and the ship turns to face that way; push it further out and the ship thrusts.
 // Settings (remembered): how sensitive the stick is, and whether it moves a targeting cursor (like the mouse on a computer) or sets the ship's heading directly.
 const SENS = [{ name: 'GENTLE', reach: 250, rate: 5.5, turn: 1.0, dead: .28 }, { name: 'NORMAL', reach: 310, rate: 9, turn: 1.25, dead: .22 }, { name: 'QUICK', reach: 380, rate: 15, turn: 1.5, dead: .16 }];
-let sens = 1, stickMode = 'aim', stickMouse = false; const stickOff = { x: 0, y: 0 };
-try { const a = +localStorage.getItem('ast-sens'); if (a >= 0 && a < 3 && localStorage.getItem('ast-sens') !== null) sens = a; if (localStorage.getItem('ast-mode') === 'heading') stickMode = 'heading'; } catch (e) {}
+// autoMode: 0 off, 1 fires when the crosshair is on a target, 2 fires the whole time you hold the stick
+let sens = 1, stickMode = 'aim', stickMouse = false, autoMode = 1; const stickOff = { x: 0, y: 0 };
+try { const a = +localStorage.getItem('ast-sens'); if (a >= 0 && a < 3 && localStorage.getItem('ast-sens') !== null) sens = a; if (localStorage.getItem('ast-mode') === 'heading') stickMode = 'heading'; const au = localStorage.getItem('ast-auto'); if (au !== null && +au >= 0 && +au < 3) autoMode = +au; } catch (e) {}
 let turnAxis = 0, turnId = null, stickA = 0, stickM = 0, stickOn = false; const turnEl = document.getElementById('turn'), padLEl = document.getElementById('padL');
 function turnSet(e) { const r = turnEl.getBoundingClientRect(), R = r.width / 2 * .78, dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy), k = d > R ? R / d : 1;
   stickM = Math.min(1, d / R); stickA = Math.atan2(dy, dx); stickOn = stickM > SENS[sens].dead; turnEl.style.setProperty('--tx', dx * k + 'px'); turnEl.style.setProperty('--ty', dy * k + 'px'); turnEl.classList.toggle('thr', stickOn && (stickMode === 'aim' ? stickM * SENS[sens].reach > MOUSE_RING + 8 : stickM > 0.55)); }
@@ -484,7 +487,7 @@ function updatePads() {
   bombN.textContent = up.grenades; bombEl.classList.toggle('empty', up.grenades <= 0);
   const e = ship.alive ? ship.energy / up.maxPower : 0;
   shE.style.width = Math.max(0, e * 100) + '%'; shE.style.background = ship.locked ? '#f55' : e > .5 ? '#35e07a' : e > .25 ? '#fc4' : '#f55';
-  muteEl.classList.toggle('muted', muted); document.getElementById('sensPad').textContent = 'SENS ' + SENS[sens].name; document.getElementById('modePad').textContent = stickMode === 'aim' ? 'AIM CURSOR' : 'HEADING';
+  muteEl.classList.toggle('muted', muted); document.getElementById('sensPad').textContent = 'SENS ' + (sens + 1); document.getElementById('modePad').textContent = stickMode === 'aim' ? 'AIM' : 'HDG'; { const a = document.getElementById('autoPad'); a.textContent = ['AUTO OFF', 'AUTO ON', 'AUTO ALL'][autoMode]; a.classList.toggle('on', autoMode > 0); a.style.opacity = autoMode ? 1 : .55; }
 }
 // Tap the game screen to focus the page and to start / restart / skip the story.
 cv.addEventListener('pointerdown', e => {
@@ -780,8 +783,16 @@ function update(dt) {
     // auto-fire: with the mouse / touchpad, the ship shoots by itself while the cursor is on a rock or saucer and the nose is pointing that way. Click to fire by hand anytime.
     let mAuto = false;
     if (mouse.on && !kTurn && state === 'play') {
+      const padPx = touchMode ? 44 : 22, cone = touchMode ? 0.42 : 0.3; // a fat thumb gets a more forgiving target
       let da = Math.atan2(mouse.y - ship.y, mouse.x - ship.x) - ship.a; da = Math.abs(Math.atan2(Math.sin(da), Math.cos(da)));
-      if (da < 0.3) mAuto = rocks.some(r => Math.hypot(r.x - mouse.x, r.y - mouse.y) < r.r + 22) || (ufo && Math.hypot(ufo.x - mouse.x, ufo.y - mouse.y) < ufo.r + 26);
+      if (da < cone) mAuto = rocks.some(r => Math.hypot(r.x - mouse.x, r.y - mouse.y) < r.r + padPx) || (ufo && Math.hypot(ufo.x - mouse.x, ufo.y - mouse.y) < ufo.r + padPx + 4);
+    }
+    if (touchMode && state === 'play') { // phone: the AUTO button chooses how much shooting the ship does for you
+      if (autoMode === 0) mAuto = false;
+      else if (autoMode === 2) mAuto = stickOn || mAuto;
+      else if (stickMode === 'heading' && stickOn) { // heading mode: fire when the nose is lined up on a rock or saucer
+        const lined = o => { const dx = wdelta(ship, o)[0], dy = wdelta(ship, o)[1], d = Math.hypot(dx, dy); if (d > 520) return false; let da = Math.atan2(dy, dx) - ship.a; da = Math.abs(Math.atan2(Math.sin(da), Math.cos(da))); return da < Math.atan((o.r + 12) / Math.max(d, 1)) + 0.1; };
+        mAuto = rocks.some(lined) || (ufo && lined(ufo)); }
     }
     if ((mouse.l || mAuto || keys.ShiftLeft || keys.ShiftRight) && state === 'play') { mFireT -= dt; if (mFireT <= 0) { fire(); mFireT = 0.17; } } else mFireT = 0;
     ship.thrusting = !!(keys.ArrowUp || keys.KeyW || tkeys.ArrowUp || mThrust || stickThrust);
