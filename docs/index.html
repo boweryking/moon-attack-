@@ -47,6 +47,7 @@
   #padR { position:absolute; right:max(12px, env(safe-area-inset-right, 0px)); bottom:max(40px, 24dvh); width:calc(var(--u) * 2.9); height:calc(var(--u) * 2.75); }
   #padT { position:absolute; top:max(8px, env(safe-area-inset-top, 0px)); right:max(10px, env(safe-area-inset-right, 0px)); display:flex; gap:10px; pointer-events:none; }
   #padT .pad { position:static; width:calc(var(--u) * .62); height:calc(var(--u) * .62); }
+  #padT .pad.txt { width:auto; min-width:calc(var(--u) * .62); padding:0 .9em; border-radius:999px; font:700 calc(var(--u) * .2)/1 "Courier New", monospace; letter-spacing:.04em; white-space:nowrap; }
   #bPad { left:0; bottom:0; width:calc(var(--u) * 1.05); height:calc(var(--u) * 1.05); }
   #tPad { left:calc(var(--u) * 1.0); top:0; width:calc(var(--u) * 1.1); height:calc(var(--u) * 1.1); }
   /* the joystick: aim it where you want the ship to point; push it further out to thrust */
@@ -70,7 +71,9 @@
 <div id="keys"><span><b>Mouse</b>Aim · outside ring = fly</span><span><b>Click</b>Fire (auto on rocks)</span><span><b>Right-click</b>Shield</span><span><b>W A D</b>or <b>←↑→</b></span><span><b>Shift</b>Fire</span><span><b>Space</b>Hold = shield, tap = grenade</span><span><b>⌘</b>Grenade</span><span><b>H</b>Hyperspace</span><span><b>P</b>Pause</span><span><b>M</b>Mute</span><span><b>V</b>Voice</span><span><b>Enter</b>Start</span></div>
 <div id="pads">
   <div id="padT">
-    <button class="pad" id="voicePad" data-pad="voice" style="--c:#6f9;--bg:rgba(102,255,153,.20)" aria-label="Voice commands"><svg viewBox="0 0 24 24"><rect class="f" x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg></button>
+    <button class="pad txt" id="modePad" data-pad="mode" style="--c:#ffd23d;--bg:rgba(255,210,61,.20)" aria-label="Joystick mode">AIM</button>
+    <button class="pad txt" id="sensPad" data-pad="sens" style="--c:#3fb7ff;--bg:rgba(63,183,255,.20)" aria-label="Joystick sensitivity">SENS</button>
+        <button class="pad" id="voicePad" data-pad="voice" style="--c:#6f9;--bg:rgba(102,255,153,.20)" aria-label="Voice commands"><svg viewBox="0 0 24 24"><rect class="f" x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg></button>
     <button class="pad" id="mutePad" data-pad="mute" style="--c:#8fa0cc;--bg:rgba(143,160,204,.22)" aria-label="Sound on or off"><svg viewBox="0 0 24 24"><path class="f" d="M4 9h4l5-4v14l-5-4H4z"/><path class="wave" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="slash" d="M3 3l18 18"/></svg></button>
     <button class="pad" data-pad="pause" style="--c:#8fa0cc;--bg:rgba(143,160,204,.22)" aria-label="Pause"><svg viewBox="0 0 24 24"><path class="f" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
   </div>
@@ -429,6 +432,8 @@ function refreshTouch() {
   for (const el of padEls) el.classList.toggle('on', !!padDown[el.dataset.pad]);
 }
 function padTap(n) {
+  if (n === 'sens') { sens = (sens + 1) % 3; try { localStorage.setItem('ast-sens', sens); } catch (e) {} return; }
+  if (n === 'mode') { stickMode = stickMode === 'aim' ? 'heading' : 'aim'; stickOff.x = stickOff.y = 0; if (stickMouse) { mouse.on = false; stickMouse = false; } try { localStorage.setItem('ast-mode', stickMode); } catch (e) {} return; }
   if (n === 'voice') return voiceToggle();
   if (n === 'pause') return onPress('KeyP');
   if (n === 'mute') return onPress('KeyM');
@@ -451,9 +456,13 @@ const endPointer = e => { if (pointers.delete(e.pointerId)) refreshTouch(); };
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) padsEl.addEventListener(ev, endPointer);
 padsEl.addEventListener('contextmenu', e => e.preventDefault());
 // Joystick: aim it where you want the ship to point and the ship turns to face that way; push it further out and the ship thrusts.
+// Settings (remembered): how sensitive the stick is, and whether it moves a targeting cursor (like the mouse on a computer) or sets the ship's heading directly.
+const SENS = [{ name: 'GENTLE', reach: 250, rate: 5.5, turn: 1.0, dead: .28 }, { name: 'NORMAL', reach: 310, rate: 9, turn: 1.25, dead: .22 }, { name: 'QUICK', reach: 380, rate: 15, turn: 1.5, dead: .16 }];
+let sens = 1, stickMode = 'aim', stickMouse = false; const stickOff = { x: 0, y: 0 };
+try { const a = +localStorage.getItem('ast-sens'); if (a >= 0 && a < 3 && localStorage.getItem('ast-sens') !== null) sens = a; if (localStorage.getItem('ast-mode') === 'heading') stickMode = 'heading'; } catch (e) {}
 let turnAxis = 0, turnId = null, stickA = 0, stickM = 0, stickOn = false; const turnEl = document.getElementById('turn'), padLEl = document.getElementById('padL');
 function turnSet(e) { const r = turnEl.getBoundingClientRect(), R = r.width / 2 * .78, dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy), k = d > R ? R / d : 1;
-  stickM = Math.min(1, d / R); stickA = Math.atan2(dy, dx); stickOn = stickM > 0.2; turnEl.style.setProperty('--tx', dx * k + 'px'); turnEl.style.setProperty('--ty', dy * k + 'px'); turnEl.classList.toggle('thr', stickOn && stickM > 0.55); }
+  stickM = Math.min(1, d / R); stickA = Math.atan2(dy, dx); stickOn = stickM > SENS[sens].dead; turnEl.style.setProperty('--tx', dx * k + 'px'); turnEl.style.setProperty('--ty', dy * k + 'px'); turnEl.classList.toggle('thr', stickOn && (stickMode === 'aim' ? stickM * SENS[sens].reach > MOUSE_RING + 8 : stickM > 0.55)); }
 function turnEnd(e) { if (e && turnId !== e.pointerId) return; turnId = null; stickOn = false; stickM = 0; turnEl.classList.remove('on', 'thr'); turnEl.style.setProperty('--tx', '0px'); turnEl.style.setProperty('--ty', '0px'); }
 padLEl.addEventListener('pointerdown', e => { e.preventDefault(); window.focus(); audio(); touchMode = true; turnId = e.pointerId; turnEl.classList.add('on'); try { padLEl.setPointerCapture(e.pointerId); } catch (err) {} turnSet(e); });
 padLEl.addEventListener('pointermove', e => { if (turnId === e.pointerId) turnSet(e); });
@@ -475,7 +484,7 @@ function updatePads() {
   bombN.textContent = up.grenades; bombEl.classList.toggle('empty', up.grenades <= 0);
   const e = ship.alive ? ship.energy / up.maxPower : 0;
   shE.style.width = Math.max(0, e * 100) + '%'; shE.style.background = ship.locked ? '#f55' : e > .5 ? '#35e07a' : e > .25 ? '#fc4' : '#f55';
-  muteEl.classList.toggle('muted', muted);
+  muteEl.classList.toggle('muted', muted); document.getElementById('sensPad').textContent = 'SENS ' + SENS[sens].name; document.getElementById('modePad').textContent = stickMode === 'aim' ? 'AIM CURSOR' : 'HEADING';
 }
 // Tap the game screen to focus the page and to start / restart / skip the story.
 cv.addEventListener('pointerdown', e => {
@@ -752,11 +761,17 @@ function update(dt) {
   }
   // ship
   if (ship.alive) {
-    const kTurn = keys.ArrowLeft || keys.ArrowRight || keys.KeyA || keys.KeyD || tkeys.ArrowLeft || tkeys.ArrowRight || stickOn;
+    const kTurn = keys.ArrowLeft || keys.ArrowRight || keys.KeyA || keys.KeyD || tkeys.ArrowLeft || tkeys.ArrowRight;
     if (keys.ArrowLeft || keys.KeyA || tkeys.ArrowLeft) ship.a -= up.turn * dt;
     if (keys.ArrowRight || keys.KeyD || tkeys.ArrowRight) ship.a += up.turn * dt;
     let stickThrust = false;
-    if (stickOn) { let da = stickA - ship.a; da = Math.atan2(Math.sin(da), Math.cos(da)); const step = up.turn * 1.5 * dt; ship.a += Math.abs(da) < step ? da : Math.sign(da) * step; stickThrust = stickM > 0.55 && Math.abs(da) < 0.7; } // point the stick, the ship follows; push far to thrust
+    if (stickMode === 'aim') { // the stick moves a targeting cursor around the ship, exactly like the mouse on a computer: the ship points at it, and pulling it outside the ring flies toward it
+      const S = SENS[sens], tx = stickOn ? Math.cos(stickA) * stickM * S.reach : 0, ty = stickOn ? Math.sin(stickA) * stickM * S.reach : 0, k = Math.min(1, S.rate * dt);
+      stickOff.x += (tx - stickOff.x) * k; stickOff.y += (ty - stickOff.y) * k;
+      if (stickOn || Math.hypot(stickOff.x, stickOff.y) > 10) { mouse.on = true; stickMouse = true; mouse.x = Math.max(0, Math.min(W, ship.x + stickOff.x)); mouse.y = Math.max(0, Math.min(H, ship.y + stickOff.y)); }
+      else if (stickMouse) { mouse.on = false; stickMouse = false; stickOff.x = stickOff.y = 0; }
+    } else if (stickOn) { // heading mode: point the stick where you want the ship to face; push far to thrust
+      const S = SENS[sens]; let da = stickA - ship.a; da = Math.atan2(Math.sin(da), Math.cos(da)); const step = up.turn * S.turn * dt; ship.a += Math.abs(da) < step ? da : Math.sign(da) * step; stickThrust = stickM > 0.55 && Math.abs(da) < 0.7; }
     let mThrust = false;
     if (mouse.on && !kTurn) { // mouse / touchpad: the ship points at the cursor; pull the cursor outside the ring to fly toward it
       const dx = mouse.x - ship.x, dy = mouse.y - ship.y, d = Math.hypot(dx, dy);
