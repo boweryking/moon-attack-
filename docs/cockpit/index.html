@@ -199,13 +199,12 @@
   const stick = { on: false, id: null, ox: 0, oy: 0, x: 0, y: 0 };
   const STICK = { x: W * .15, y: H * .72, R: 110 }; // the on-screen joystick: bottom left, under the left thumb
   const BTNS = [
-    { id: 'fire', x: W * .855, y: H * .74, r: 66, col: '#ff4d5e', label: 'FIRE', hold: 1 },
-    { id: 'shield', x: W * .945, y: H * .80, r: 46, col: '#5dffa0', label: 'SHIELD', hold: 1 },
-    { id: 'gren', x: W * .945, y: H * .31, r: 42, col: '#ffd23d', label: 'BOMB' },
-    { id: 'flip', x: W * .945, y: H * .46, r: 38, col: '#5ff0ff', label: '180' },
-    { id: 'tgt', x: W * .945, y: H * .61, r: 38, col: '#ff9cf6', label: 'TARGET' },
-    { id: 'help', x: W * .945, y: H * .115, r: 26, col: '#d6e6ff', label: '?' },
-    { id: 'skiptr', x: W * .945, y: H * .205, r: 24, col: '#ffb23d', label: 'SKIP', show: () => TR.on, up: 1 },
+    { id: 'fire', x: W * .875, y: H * .70, r: 88, col: '#ff4d5e', label: 'FIRE', hold: 1 },
+    { id: 'shield', x: W * .715, y: H * .80, r: 66, col: '#5dffa0', label: 'SHIELD', hold: 1 },
+    { id: 'gren', x: W * .915, y: H * .30, r: 62, col: '#ffd23d', label: 'BOMB' },
+    { id: 'flip', x: W * .735, y: H * .52, r: 62, col: '#5ff0ff', label: '180' },
+    { id: 'help', x: W * .955, y: H * .105, r: 24, col: '#d6e6ff', label: '?' },
+    { id: 'skiptr', x: W * .74, y: H * .105, r: 24, col: '#ffb23d', label: 'SKIP', show: () => TR.on, up: 1 },
     { id: 'tilt', x: W * .07, y: H * .22, r: 34, col: '#ffb23d', label: 'TILT', lab: () => tilt.on ? 'TILT ON' : 'TILT', up: 1 },
     { id: 'zero', x: W * .07, y: H * .35, r: 28, col: '#5ff0ff', label: 'ZERO', show: () => tilt.on, up: 1 },
     { id: 'flipLR', x: W * .17, y: H * .22, r: 28, col: '#d6e6ff', label: 'L/R', show: () => tilt.on, up: 1 },
@@ -863,11 +862,11 @@
   };
   function touchUI() {
     if (!touchMode || over) return; ctx.lineCap = 'round'; ctx.shadowBlur = 0;
-    for (const b of BTNS) { if (b.show && !b.show()) continue; const on = b.id === 'tilt' ? tilt.on : b.hold ? isHeld(b.id) : (b.id === 'flip' && flipT > 0) || (b.id === 'help' && helpOpen), a = b.r * 0.92, lab = b.lab ? b.lab() : b.label, icon = ICONS[b.id];
-      glow(b.col, on ? 26 : 10); ctx.lineWidth = 4; ctx.globalAlpha = on ? 1 : .82; ctx.beginPath(); ctx.roundRect(b.x - a, b.y - a, a * 2, a * 2, a * 0.28); ctx.fillStyle = on ? b.col : 'rgba(4,12,30,.62)'; ctx.fill(); ctx.strokeStyle = b.col; ctx.stroke(); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+    for (const b of BTNS) { if (b.show && !b.show()) continue; const on = b.id === 'tilt' ? tilt.on : b.hold ? isHeld(b.id) : (b.id === 'flip' && flipT > 0) || (b.id === 'help' && helpOpen), a = b.r * 0.98, lab = b.lab ? b.lab() : b.label, icon = ICONS[b.id];
+      glow(b.col, on ? 26 : 10); ctx.lineWidth = 4; ctx.globalAlpha = on ? 1 : .82; ctx.beginPath(); ctx.arc(b.x, b.y, b.r, 0, TAU); ctx.fillStyle = on ? b.col : 'rgba(4,12,30,.62)'; ctx.fill(); ctx.strokeStyle = b.col; ctx.stroke(); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
       ctx.save(); ctx.translate(b.x, b.y - (icon ? a * 0.16 : 0)); ctx.strokeStyle = on ? '#04121f' : b.col; ctx.fillStyle = on ? '#04121f' : b.col; ctx.lineWidth = 3; ctx.lineCap = 'round'; ctx.lineJoin = 'round';
-      if (icon) icon(a * 0.55, on); ctx.restore();
-      ctx.fillStyle = on ? '#04121f' : b.col; const fs = icon ? (lab.length > 6 ? 12 : 13) : (lab.length > 6 ? 13 : lab.length > 4 ? 14 : lab.length > 2 ? 18 : 22); ctx.font = '700 ' + fs + 'px "Space Grotesk", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(lab, b.x, b.y + (icon ? a * 0.78 : 6)); }
+      if (icon) icon(a * 0.5, on); ctx.restore();
+      ctx.fillStyle = on ? '#04121f' : b.col; const fs = icon ? (b.r > 70 ? 20 : b.r > 50 ? 16 : 12) : (lab.length > 6 ? 13 : lab.length > 4 ? 14 : lab.length > 2 ? 18 : 22); ctx.font = '700 ' + fs + 'px "Space Grotesk", sans-serif'; ctx.textAlign = 'center'; ctx.fillText(lab, b.x, b.y + (icon ? a * 0.72 : 6)); }
     { // the joystick: a fixed base with a knob that follows your thumb
       const R = STICK.R, bx = STICK.x, by = STICK.y; let kx = bx, ky = by, m = 0; if (stick.on) { const dx = stick.x - bx, dy = stick.y - by; m = Math.hypot(dx, dy); const k = m > R ? R / m : 1; kx = bx + dx * k; ky = by + dy * k; m = Math.min(1, m / R); }
       ctx.fillStyle = 'rgba(4,12,30,.55)'; ctx.beginPath(); ctx.arc(bx, by, R + 14, 0, TAU); ctx.fill(); ctx.strokeStyle = stick.on ? 'rgba(95,240,255,.8)' : 'rgba(95,240,255,.45)'; ctx.lineWidth = 4; ctx.beginPath(); ctx.arc(bx, by, R + 14, 0, TAU); ctx.stroke();
