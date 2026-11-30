@@ -19,6 +19,6 @@ extra_life, alarm, coin, game_over, shield, radio, space_ambience  (all `.mp3`)
 Field announcements (fld_*) use a second voice; upgrade, grenade and shield lines use the announcer.
 
 ## `music/` (ElevenLabs Music, instrumental)
-title (story intro), wave_early (waves 1-3), gameplay (waves 4-5), boss (wave 6+), between_waves (while the field is clear),
+title (story intro), wave_early (waves 1-3), gameplay (waves 4-5), boss (waves 6-8), deep_space (9-11), frontier (12-14), final_stand (15+), between_waves (while the field is clear),
 gameover (stinger), victory (stinger on a new high score). Flow: "Asteroids – Music".
 Music crossfades between tracks and ducks under voice lines. Regenerate any track in ElevenLabs and replace the file.

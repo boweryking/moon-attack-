@@ -269,7 +269,7 @@ function gameOverSeq() {
 }
 
 // ---------- Music (ElevenLabs) — crossfades by wave, ducks under voices ----------
-for (const n of ['title', 'wave_early', 'gameplay', 'between_waves', 'boss', 'gameover', 'victory']) {
+for (const n of ['title', 'wave_early', 'gameplay', 'between_waves', 'boss', 'deep_space', 'frontier', 'final_stand', 'gameover', 'victory']) {
   registerClip('m_' + n, `audio/music/${n}.mp3`);
 }
 startPrefetch();
@@ -278,7 +278,7 @@ function musicPick() {
   if (state === 'story') return 'title';
   if (state === 'play' || state === 'pause') {
     if (!rocks.length && !ufo) return 'between_waves';
-    return wave >= 6 ? 'boss' : wave >= 4 ? 'gameplay' : 'wave_early';
+    return wave >= 15 ? 'final_stand' : wave >= 12 ? 'frontier' : wave >= 9 ? 'deep_space' : wave >= 6 ? 'boss' : wave >= 4 ? 'gameplay' : 'wave_early';
   }
   return null;
 }
@@ -575,7 +575,7 @@ function startWave() {
   }
   ufoTimer = rand(12, 20) * Math.max(0.45, 1 - wave * 0.05);
   ensure('fld_' + fieldFor(wave + 1)); ensure('m_between_waves'); ensure('ann_upgrade'); // warm up what is coming next
-  if (wave >= 2) ensure('m_gameplay'); if (wave >= 4) ensure('m_boss');
+  if (wave >= 2) ensure('m_gameplay'); if (wave >= 4) ensure('m_boss'); if (wave >= 7) ensure('m_deep_space'); if (wave >= 10) ensure('m_frontier'); if (wave >= 13) ensure('m_final_stand');
 }
 function makeRock(x, y, size, kind = field) {
   const R = [0, 14, 28, 50, 90][size], pts = [], n = size === 4 ? 18 : 11;
@@ -824,7 +824,7 @@ function update(dt) {
     if (ufo.shoot <= 0) { ufo.shoot = ufo.small ? 1.1 : 1.8;
       let ang = rand(0, TAU);
       if (ufo.small && ship.alive) ang = Math.atan2(ship.y - ufo.y, ship.x - ufo.x) + rand(-0.15, 0.15) * Math.max(0.2, 1 - score / 40000);
-      for (const da of (ufo.small && wave >= 6) ? [-0.28, 0, 0.28] : [0]) ufoBullets.push({ x: ufo.x, y: ufo.y, vx: Math.cos(ang + da) * 260, vy: Math.sin(ang + da) * 260, life: 1.6 }); sfx.ufoFire(); }
+      for (const da of (ufo.small && wave >= 6) ? [-0.13, 0.13] : [0]) ufoBullets.push({ x: ufo.x, y: ufo.y, vx: Math.cos(ang + da) * 260, vy: Math.sin(ang + da) * 260, life: 1.6 }); sfx.ufoFire(); }
     if (Math.random() < dt * 8) tone(ufo.small ? 900 : 500, 0.06, 'square', 0.03);
     if (ufo.x < -40 || ufo.x > W + 40) ufo = null;
   }
