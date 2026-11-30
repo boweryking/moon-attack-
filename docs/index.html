@@ -61,6 +61,13 @@
   #sPad { left:0; bottom:0; width:calc(var(--u) * 1.05); height:calc(var(--u) * 1.05); }
   #gPad { left:calc(var(--u) * .3); top:0; width:calc(var(--u) * 1.1); height:calc(var(--u) * 1.1); }
   #wPad { right:calc(var(--u) * .4); top:calc(var(--u) * .1); width:calc(var(--u) * .78); height:calc(var(--u) * .78); }
+  body.swap #padL { left:auto; right:max(12px, env(safe-area-inset-right, 0px)); } body.swap #padR { right:auto; left:max(12px, env(safe-area-inset-left, 0px)); }
+  #cfg { display:none; position:fixed; inset:0; z-index:30; background:rgba(0,0,10,.82); align-items:center; justify-content:center; font:600 16px/1.4 "Courier New", monospace; color:#cfe; }
+  #cfg.open { display:flex; } #cfg .box { width:min(440px, 90vw); max-height:94dvh; overflow:auto; border:2px solid #3fb7ff; border-radius:14px; padding:18px 22px; background:#060a1c; box-shadow:0 0 24px #3fb7ff66; }
+  #cfg h2 { margin:0 0 12px; font-size:20px; letter-spacing:.12em; text-align:center; color:#7ff; }
+  #cfg label { display:flex; justify-content:space-between; margin-top:12px; } #cfg input[type=range] { width:100%; accent-color:#3fb7ff; height:34px; }
+  #cfg button { font:700 16px "Courier New", monospace; margin-top:14px; padding:12px 14px; width:100%; border-radius:10px; border:2px solid #3fb7ff; background:#0b1a3a; color:#fff; }
+  #cfg button.go { border-color:#6f9; background:#0d2a1c; }
   #rot { display:none; position:fixed; inset:0; z-index:10; background:#000; color:#9ef; text-align:center;
     align-items:center; justify-content:center; font:600 22px/1.5 "Courier New", monospace; padding:24px; }
   @media (orientation: portrait) and (pointer: coarse) { #rot { display:flex; } }
@@ -68,9 +75,10 @@
 </head>
 <body>
 <canvas id="c" width="960" height="720"></canvas>
-<div id="keys"><span><b>Mouse</b>Aim · outside ring = fly</span><span><b>Click</b>Fire (auto on rocks)</span><span><b>Right-click</b>Shield</span><span><b>W A D</b>or <b>←↑→</b></span><span><b>Shift</b>Fire</span><span><b>Space</b>Hold = shield, tap = grenade</span><span><b>⌘</b>Grenade</span><span><b>H</b>Hyperspace</span><span><b>P</b>Pause</span><span><b>M</b>Mute</span><span><b>Y</b>Music style</span><span><b>U</b>Your song</span><span><b>V</b>Voice</span><span><b>Enter</b>Start</span></div>
+<div id="keys"><span><b>Mouse</b>Aim · outside ring = fly</span><span><b>Click</b>Fire (auto on rocks)</span><span><b>Right-click</b>Shield</span><span><b>W A D</b>or <b>←↑→</b></span><span><b>Shift</b>Fire</span><span><b>Space</b>Hold = shield, tap = grenade</span><span><b>⌘</b>Grenade</span><span><b>H</b>Hyperspace</span><span><b>P</b>Pause</span><span><b>M</b>Mute</span><span><b>O</b>Settings</span><span><b>Y</b>Music style</span><span><b>U</b>Your song</span><span><b>V</b>Voice</span><span><b>Enter</b>Start</span></div>
 <div id="pads">
   <div id="padT">
+    <button class="pad txt" id="cfgPad" data-pad="settings" style="--c:#cfe;--bg:rgba(204,255,238,.14)" aria-label="Settings">SET</button>
     <button class="pad txt" id="musicPad" data-pad="music" style="--c:#f6f;--bg:rgba(255,102,255,.18)" aria-label="Music style">MUSIC</button>
     <button class="pad txt" id="autoPad" data-pad="auto" style="--c:#6f9;--bg:rgba(102,255,153,.20)" aria-label="Auto-fire">AUTO</button>
     <button class="pad txt" id="modePad" data-pad="mode" style="--c:#ffd23d;--bg:rgba(255,210,61,.20)" aria-label="Joystick mode">AIM</button>
@@ -89,6 +97,11 @@
     <button class="pad" id="fPad" data-pad="fire" style="--c:#ff3b3b;--bg:rgba(255,59,59,.30)" aria-label="Fire"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/><circle class="f" cx="12" cy="12" r="2"/></svg></button>
   </div>
 </div>
+<div id="cfg"><div class="box"><h2>SETTINGS</h2>
+  <button id="cfgSide"></button>
+  <label><span>GAME SOUNDS</span><span id="cfgSfxV"></span></label><input id="cfgSfx" type="range" min="0" max="100">
+  <label><span>MUSIC</span><span id="cfgMusV"></span></label><input id="cfgMus" type="range" min="0" max="100">
+  <button id="cfgMusic"></button><button class="go" id="cfgClose">RESUME</button></div></div>
 <div id="rot">Turn your phone sideways to play.<br>Asteroids needs a wide screen.</div>
 <script>
 // ===== Classic Asteroids (vector style) =====
@@ -98,6 +111,9 @@ const W = cv.width, H = cv.height, TAU = Math.PI * 2;
 
 // ---------- Audio (tiny WebAudio synth) ----------
 let actx = null, muted = false;
+let volSfx = 1, volMus = 1, swapSides = false; // settings (saved in the browser)
+try { const v = JSON.parse(localStorage.getItem('ll_settings') || '{}'); if (typeof v.sfx === 'number') volSfx = v.sfx; if (typeof v.mus === 'number') volMus = v.mus; swapSides = !!v.swap; } catch (e) {}
+const saveSettings = () => { try { localStorage.setItem('ll_settings', JSON.stringify({ sfx: volSfx, mus: volMus, swap: swapSides })); } catch (e) {} };
 function audio() {
   if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
   if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
@@ -108,7 +124,7 @@ function tone(freq, dur, type = 'square', vol = 0.08, slide = 0) {
   const o = a.createOscillator(), g = a.createGain();
   o.type = type; o.frequency.setValueAtTime(freq, a.currentTime);
   if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), a.currentTime + dur);
-  g.gain.setValueAtTime(vol, a.currentTime);
+  if (volSfx <= 0) return; g.gain.setValueAtTime(vol * volSfx, a.currentTime);
   g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + dur);
   o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + dur);
 }
@@ -117,7 +133,7 @@ function noise(dur, vol = 0.15, freq = 800) {
   const n = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
   for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
   const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
-  s.buffer = buf; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = vol;
+  s.buffer = buf; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = vol * volSfx;
   s.connect(f).connect(g).connect(a.destination); s.start();
 }
 const synth = {
@@ -194,13 +210,13 @@ function startPrefetch() { // desktop: load everything in the background. phone:
 for (const [dir, list] of [['sfx', SFX_FILES], ['voice', VOICE_FILES]]) for (const n of list) registerClip(n, `audio/${dir}/${n}.mp3`);
 function playClip(name, vol = 1) {
   const a = clips[name]; if (!a) return false; if (!a._ok) { ensure(name); return false; } if (muted) return false;
-  const c = a.cloneNode(); c.volume = vol; c.play().catch(() => {}); return c;
+  const c = a.cloneNode(); c.volume = Math.min(1, vol * (name.startsWith('m_') ? volMus : volSfx)); c.play().catch(() => {}); return c;
 }
 const loops = {};
 function loopSet(name, on, vol = 0.5) {
   const a = clips[name];
   if (!a || !a._ok) { if (a && on) ensure(name); if (name === 'thrust' && on && Math.random() < 0.5) synth.thrust(); return; }
-  let l = loops[name]; if (!l) { l = loops[name] = a.cloneNode(); l.loop = true; l.volume = vol; }
+  let l = loops[name]; if (!l) { l = loops[name] = a.cloneNode(); l.loop = true; l.volume = Math.min(1, vol * volSfx); }
   if (on && !muted) { if (l.paused) l.play().catch(() => {}); } else if (!l.paused) l.pause();
 }
 const sfx = {
@@ -290,6 +306,19 @@ try { idb('readonly', st => st.get('song')).then(b => { if (b) useMine(b); }).ca
 const upInput = Object.assign(document.createElement('input'), { type: 'file', accept: 'audio/*' });
 upInput.onchange = () => { const f = upInput.files[0]; if (!f) return; useMine(f); setMusicStyle('mine'); voiceSay('Your song loaded: ' + f.name.slice(0, 30), 3); idb('readwrite', st => st.put(f, 'song')).catch(() => {}); upInput.value = ''; };
 function pickSong() { upInput.click(); }
+// ---------- Settings panel: swap controls left/right, game sound volume, music volume ----------
+const cfgEl = document.getElementById('cfg'), $ = id => document.getElementById(id); let cfgPrev = null;
+function cfgSync() { document.body.classList.toggle('swap', swapSides); $('cfgSide').textContent = 'JOYSTICK ON THE ' + (swapSides ? 'RIGHT' : 'LEFT') + '  (TAP TO SWAP)';
+  $('cfgSfx').value = Math.round(volSfx * 100); $('cfgMus').value = Math.round(volMus * 100); $('cfgSfxV').textContent = Math.round(volSfx * 100) + '%'; $('cfgMusV').textContent = Math.round(volMus * 100) + '%';
+  $('cfgMusic').textContent = 'MUSIC STYLE: ' + MSNAME[musicStyle] + '  (TAP TO CHANGE)'; }
+function openCfg(on) { if (on === cfgEl.classList.contains('open')) return; cfgEl.classList.toggle('open', on);
+  if (on) { cfgPrev = state; if (state === 'play') state = 'pause'; for (const k in keys) keys[k] = false; cfgSync(); } else { if (cfgPrev === 'play' && state === 'pause') state = 'play'; } }
+cfgEl.addEventListener('pointerdown', e => e.stopPropagation()); cfgEl.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+$('cfgSide').onclick = () => { swapSides = !swapSides; saveSettings(); cfgSync(); };
+$('cfgSfx').oninput = e => { volSfx = e.target.value / 100; saveSettings(); cfgSync(); }; $('cfgSfx').onchange = () => { tone(880, 0.12, 'square', 0.06, -600); };
+$('cfgMus').oninput = e => { volMus = e.target.value / 100; saveSettings(); cfgSync(); };
+$('cfgMusic').onclick = () => { cycleMusic(); cfgSync(); }; $('cfgClose').onclick = () => openCfg(false);
+cfgSync();
 function musicPick() {
   if (state === 'story') return 'title';
   if (state === 'play' || state === 'pause') {
@@ -310,7 +339,7 @@ function musicSet(name) {
 function musicTick(dt) {
   const talking = (voice && !voice.paused && !voice.ended) || (state === 'story' && st.clip && !st.clip.ended);
   for (const [name, e] of Object.entries(musicEls)) {
-    const target = name === musicCur && !muted ? (talking ? 0.12 : 0.32) : 0;
+    const target = name === musicCur && !muted ? (talking ? 0.12 : 0.32) * volMus : 0;
     e.volume = Math.max(0, Math.min(1, e.volume + Math.max(-dt * 0.5, Math.min(dt * 0.5, target - e.volume))));
     if (target === 0 && e.volume === 0 && !e.paused) e.pause();
   }
@@ -327,7 +356,7 @@ function heartbeat(dt) {
 
 // ---------- Input ----------
 const keys = {};
-const GAMEKEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Enter', 'KeyB', 'KeyG', 'KeyH', 'KeyX', 'KeyS', 'KeyP', 'KeyM', 'KeyY', 'KeyU', 'KeyC', 'KeyV', 'KeyW', 'KeyA', 'KeyD']);
+const GAMEKEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Enter', 'KeyB', 'KeyG', 'KeyH', 'KeyX', 'KeyS', 'KeyP', 'KeyM', 'KeyO', 'KeyY', 'KeyU', 'KeyC', 'KeyV', 'KeyW', 'KeyA', 'KeyD']);
 const MODS = new Set(['Alt', 'Meta', 'Control', 'Shift']);
 addEventListener('keydown', e => {
   // Option, Command and Control sit right next to the arrow keys. If one is hit by accident, ignore it and stop the browser acting on it
@@ -432,7 +461,7 @@ addEventListener('blur', () => { mouse.l = mouse.r = false; });
 let mFireT = 0; const MOUSE_RING = 190;
 // Stop iOS double-tap / pinch zoom ("the screen expands and I can't get out")
 for (const ev of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
-let lastTapT = 0; document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastTapT < 350) e.preventDefault(); lastTapT = n; }, { passive: false });
+let lastTapT = 0; document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastTapT < 350 && !e.target.closest('#cfg')) e.preventDefault(); lastTapT = n; }, { passive: false });
 
 // ---------- Touch controls (phones / tablets) ----------
 // Big color-coded buttons in the side margins. Multi-touch: left thumb steers, right thumb fires. Thumbs can slide between buttons.
@@ -456,6 +485,7 @@ function padTap(n) {
   if (n === 'pause') return onPress('KeyP');
   if (n === 'mute') return onPress('KeyM');
   if (n === 'music') return cycleMusic();
+  if (n === 'settings') return openCfg(true);
   if (state !== 'play' || !ship.alive) return;
   if (n === 'fire') { fire(); autoFire = 0.22; } else if (n === 'bomb') grenade(); else if (n === 'hyper') hyperspace();
 }
@@ -519,6 +549,8 @@ function onPress(code) {
   if (code === 'KeyV') voiceToggle();
   if (code === 'KeyM') muted = !muted;
   if (code === 'KeyY') cycleMusic();
+  if (code === 'KeyO') openCfg(!cfgEl.classList.contains('open'));
+  if (code === 'Escape' && cfgEl.classList.contains('open')) openCfg(false);
   if (code === 'KeyU') pickSong();
   if (code === 'KeyC') fx = !fx;
   if (code === 'KeyP' && (state === 'play' || state === 'pause')) state = state === 'play' ? 'pause' : 'play';
