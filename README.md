@@ -5,7 +5,7 @@ automatic upgrades and a boss. Plays on computers and phones.
 
 **Play it:** https://boweryking.github.io/moon-attack-/
 
-- **Computer:** Enter starts. Arrow keys steer and thrust, Shift or click fires, Space (hold) raises the shield and Space (tap) throws a grenade, B also throws a grenade, H warps, P pauses, M mutes, C toggles the CRT effects.
+- **Computer:** Enter starts. Arrow keys steer and thrust, Shift or click fires, Space (hold) raises the shield and Space (tap) throws a grenade, B also throws a grenade, H warps, P pauses, M mutes, C toggles the CRT effects. Y cycles music (Classic / Techno / My Song), U loads your own song.
 - **iPhone / Android:** hold the phone sideways and tap to start. On iPhone, tap Share, then **Add to Home Screen** for a full-screen app icon that also works offline.
 - **Voice commands** (computer or phone, on the real website only): press V, then say "shields" / "grenade" / "hyperspace" (Asteroids) or "bomb" / "warp" / "turn" (Last Colony), plus "pause", "resume", "mute", "start".
 - **Run it yourself:** download the repo, open the `docs` folder and double-click `index.html`.

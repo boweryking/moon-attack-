@@ -68,9 +68,10 @@
 </head>
 <body>
 <canvas id="c" width="960" height="720"></canvas>
-<div id="keys"><span><b>Mouse</b>Aim · outside ring = fly</span><span><b>Click</b>Fire (auto on rocks)</span><span><b>Right-click</b>Shield</span><span><b>W A D</b>or <b>←↑→</b></span><span><b>Shift</b>Fire</span><span><b>Space</b>Hold = shield, tap = grenade</span><span><b>⌘</b>Grenade</span><span><b>H</b>Hyperspace</span><span><b>P</b>Pause</span><span><b>M</b>Mute</span><span><b>V</b>Voice</span><span><b>Enter</b>Start</span></div>
+<div id="keys"><span><b>Mouse</b>Aim · outside ring = fly</span><span><b>Click</b>Fire (auto on rocks)</span><span><b>Right-click</b>Shield</span><span><b>W A D</b>or <b>←↑→</b></span><span><b>Shift</b>Fire</span><span><b>Space</b>Hold = shield, tap = grenade</span><span><b>⌘</b>Grenade</span><span><b>H</b>Hyperspace</span><span><b>P</b>Pause</span><span><b>M</b>Mute</span><span><b>Y</b>Music style</span><span><b>U</b>Your song</span><span><b>V</b>Voice</span><span><b>Enter</b>Start</span></div>
 <div id="pads">
   <div id="padT">
+    <button class="pad txt" id="musicPad" data-pad="music" style="--c:#f6f;--bg:rgba(255,102,255,.18)" aria-label="Music style">MUSIC</button>
     <button class="pad txt" id="autoPad" data-pad="auto" style="--c:#6f9;--bg:rgba(102,255,153,.20)" aria-label="Auto-fire">AUTO</button>
     <button class="pad txt" id="modePad" data-pad="mode" style="--c:#ffd23d;--bg:rgba(255,210,61,.20)" aria-label="Joystick mode">AIM</button>
     <button class="pad txt" id="sensPad" data-pad="sens" style="--c:#3fb7ff;--bg:rgba(63,183,255,.20)" aria-label="Joystick sensitivity">SENS</button>
@@ -271,15 +272,30 @@ function gameOverSeq() {
 }
 
 // ---------- Music (ElevenLabs) — crossfades by wave, ducks under voices ----------
-for (const n of ['title', 'wave_early', 'gameplay', 'between_waves', 'boss', 'deep_space', 'frontier', 'final_stand', 'gameover', 'victory']) {
+for (const n of ['title', 'wave_early', 'gameplay', 'between_waves', 'boss', 'deep_space', 'frontier', 'final_stand', 'gameover', 'victory', 'techno_a', 'techno_b', 'techno_c', 'fighter_pilot_drive']) {
   registerClip('m_' + n, `audio/music/${n}.mp3`);
 }
 startPrefetch();
 let musicCur = null; const musicEls = {};
+// Music styles: CLASSIC (orchestral tiers), TECHNO, MY SONG (built-in Fighter Pilot Drive, or your own upload with U)
+const MSTYLES = ['classic', 'techno', 'mine'], MSNAME = { classic: 'CLASSIC', techno: 'TECHNO', mine: 'MY SONG' };
+let musicStyle = 'classic'; try { const v = localStorage.getItem('ll_music'); if (MSTYLES.includes(v)) musicStyle = v; } catch (e) {}
+function setMusicStyle(st) { musicStyle = st; try { localStorage.setItem('ll_music', st); } catch (e) {} voiceSay('Music: ' + MSNAME[st], 2.5); }
+function cycleMusic() { setMusicStyle(MSTYLES[(MSTYLES.indexOf(musicStyle) + 1) % MSTYLES.length]); }
+let mineName = 'fighter_pilot_drive'; // swapped for 'm_mine' when you upload a song
+const idb = (mode, fn) => new Promise((res, rej) => { const rq = indexedDB.open('lastline', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('kv'); rq.onerror = () => rej(rq.error);
+  rq.onsuccess = () => { const tx = rq.result.transaction('kv', mode), r = fn(tx.objectStore('kv')); tx.oncomplete = () => res(r && r.result); tx.onerror = () => rej(tx.error); }; });
+function useMine(blob) { registerClip('m_mine', URL.createObjectURL(blob)); delete musicEls.mine; mineName = 'mine'; }
+try { idb('readonly', st => st.get('song')).then(b => { if (b) useMine(b); }).catch(() => {}); } catch (e) {}
+const upInput = Object.assign(document.createElement('input'), { type: 'file', accept: 'audio/*' });
+upInput.onchange = () => { const f = upInput.files[0]; if (!f) return; useMine(f); setMusicStyle('mine'); voiceSay('Your song loaded: ' + f.name.slice(0, 30), 3); idb('readwrite', st => st.put(f, 'song')).catch(() => {}); upInput.value = ''; };
+function pickSong() { upInput.click(); }
 function musicPick() {
   if (state === 'story') return 'title';
   if (state === 'play' || state === 'pause') {
-    if (!rocks.length && !ufo) return 'between_waves';
+    if (!rocks.length && !ufo && musicStyle === 'classic') return 'between_waves';
+    if (musicStyle === 'mine') return mineName;
+    if (musicStyle === 'techno') return wave >= 12 ? 'techno_c' : wave >= 6 ? 'techno_b' : 'techno_a';
     return wave >= 15 ? 'final_stand' : wave >= 12 ? 'frontier' : wave >= 9 ? 'deep_space' : wave >= 6 ? 'boss' : wave >= 4 ? 'gameplay' : 'wave_early';
   }
   return null;
@@ -311,7 +327,7 @@ function heartbeat(dt) {
 
 // ---------- Input ----------
 const keys = {};
-const GAMEKEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Enter', 'KeyB', 'KeyG', 'KeyH', 'KeyX', 'KeyS', 'KeyP', 'KeyM', 'KeyC', 'KeyV', 'KeyW', 'KeyA', 'KeyD']);
+const GAMEKEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Enter', 'KeyB', 'KeyG', 'KeyH', 'KeyX', 'KeyS', 'KeyP', 'KeyM', 'KeyY', 'KeyU', 'KeyC', 'KeyV', 'KeyW', 'KeyA', 'KeyD']);
 const MODS = new Set(['Alt', 'Meta', 'Control', 'Shift']);
 addEventListener('keydown', e => {
   // Option, Command and Control sit right next to the arrow keys. If one is hit by accident, ignore it and stop the browser acting on it
@@ -439,6 +455,7 @@ function padTap(n) {
   if (n === 'voice') return voiceToggle();
   if (n === 'pause') return onPress('KeyP');
   if (n === 'mute') return onPress('KeyM');
+  if (n === 'music') return cycleMusic();
   if (state !== 'play' || !ship.alive) return;
   if (n === 'fire') { fire(); autoFire = 0.22; } else if (n === 'bomb') grenade(); else if (n === 'hyper') hyperspace();
 }
@@ -501,6 +518,8 @@ function onPress(code) {
   audio();
   if (code === 'KeyV') voiceToggle();
   if (code === 'KeyM') muted = !muted;
+  if (code === 'KeyY') cycleMusic();
+  if (code === 'KeyU') pickSong();
   if (code === 'KeyC') fx = !fx;
   if (code === 'KeyP' && (state === 'play' || state === 'pause')) state = state === 'play' ? 'pause' : 'play';
   if (code === 'Space' && state === 'play') spaceDownT = performance.now();
@@ -543,7 +562,7 @@ function makeShip() {
 }
 function newGame() {
   score = 0; lives = 3; wave = 0; nextExtra = 10000;
-  rocks = []; bullets = []; ufoBullets = []; ufo = null; particles = []; debris = [];
+  rocks = []; bullets = []; ufoBullets = []; ufo = null; particles = []; debris = []; steam.length = 0;
   startHi = hi; ufoSeen = 0; waveDelay = 0; voice = null; subT = 0;
   up = freshUp(); blasts.length = 0; well = null; field = 'standard'; banner.t = 0; upBanner.t = 0;
   ship = makeShip(); state = 'play'; startWave();
@@ -556,23 +575,26 @@ const FIELDS = {
   iron:     { name: 'IRON FIELD', col: '#e96', say: 'Iron field. Hardened rock. Expect multiple hits.' },
   volatile: { name: 'VOLATILE FIELD', col: '#f54', say: 'Volatile field. These rocks explode. Keep your distance.' },
   gravity:  { name: 'GRAVITY FIELD', col: '#c7f', say: 'Gravity field. Mind the well.' },
+  belt:     { name: 'ASTEROID BELT', say: 'Asteroid belt. Mixed rock, and some of it is venting hot steam. Keep clear of the steam.' },
   comet:    { name: 'COMET SHOWER', col: '#8ff', say: 'Comet shower. Fast, bright, and hard to hit.' },
   debris:   { name: 'DEBRIS FIELD', col: '#ccd', say: 'Debris field. Wrecked satellites. Watch the tumbling wreckage.' },
   mother:   { name: 'MOTHER ROCK', col: '#fc4', say: 'Warning. Mother rock detected. All power to weapons.' },
 };
-const FIELD_ORDER = ['standard', 'dense', 'ice', 'iron', 'volatile', 'comet', 'gravity', 'debris'];
+const FIELD_ORDER = ['standard', 'belt', 'dense', 'ice', 'iron', 'volatile', 'comet', 'gravity', 'debris'];
 const fieldFor = w => w % 5 === 0 ? 'mother' : FIELD_ORDER[(w - Math.floor(w / 5) - 1) % FIELD_ORDER.length];
-let field = 'standard', well = null, banner = { text: '', t: 0 }, upBanner = { text: '', t: 0 };
+const steam = []; let steamNote = 0;
+let field = 'standard', well = null, banner = { text: '', t: 0, loc: '' }, upBanner = { text: '', t: 0 };
 const blasts = [];
 function startWave() {
   wave++; field = fieldFor(wave); const F = FIELDS[field];
   let n = Math.min(4 + (wave - 1) * 2, 14); if (field === 'dense') n = Math.min(Math.round(n * 1.6), 20);
   if (field === 'gravity') n = Math.min(n, 6); // the well drags rocks together, so fewer of them
   if (field === 'comet') n = Math.min(5 + Math.floor(wave / 2), 9); // comets are big and fast, so fewer
+  if (field === 'belt') n = Math.min(n + 2, 14);
   if (field === 'debris') n = Math.min(n + 1, 12);
   well = null;
   if (field === 'gravity') { let wx, wy; do { wx = rand(W * 0.2, W * 0.8); wy = rand(H * 0.2, H * 0.8); } while (Math.hypot(wx - W / 2, wy - H / 2) < 170); well = { x: wx, y: wy, t: 0 }; } // never on top of the ship's spawn point
-  banner = { text: `FIELD ${wave}  -  ${F.name}`, t: 3.4 };
+  const bd = backdropFor(field); steam.length = 0; banner = { text: `FIELD ${wave}  -  ${F.name}`, loc: bd.loc, t: 3.6 };
   if (wave === 1) {
     if (fromRestart) say('ann_title', 'Asteroids. Survive the field.', 1);
     else say('ctrl_contact', 'CONTROL: Swarm contact in sixty seconds. Good hunting, pilot.', 1);
@@ -581,7 +603,7 @@ function startWave() {
   if (field === 'mother') rocks.push(makeRock(Math.random() < 0.5 ? 70 : W - 70, rand(120, H - 120), 4));
   else for (let i = 0; i < n; i++) {
     let x, y; do { x = rand(0, W); y = rand(0, H); } while (Math.hypot(x - W / 2, y - H / 2) < 180 || (well && Math.hypot(x - well.x, y - well.y) < 200));
-    rocks.push(makeRock(x, y, field === 'comet' ? 2 : field === 'dense' && Math.random() < 0.7 ? 2 : field === 'debris' && Math.random() < 0.4 ? 2 : 3));
+    rocks.push(makeRock(x, y, field === 'comet' ? 2 : field === 'dense' && Math.random() < 0.7 ? 2 : (field === 'debris' || field === 'belt') && Math.random() < 0.4 ? 2 : 3));
   }
   ufoTimer = rand(12, 20) * Math.max(0.45, 1 - wave * 0.05);
   ensure('fld_' + fieldFor(wave + 1)); ensure('m_between_waves'); ensure('ann_upgrade'); // warm up what is coming next
@@ -599,7 +621,9 @@ function makeRock(x, y, size, kind = field) {
     else if (shape === 'dish') { for (let k = 0; k <= 8; k++) { const a = -1.3 + k * 2.6 / 8; P(Math.cos(a) * R * .9, Math.sin(a) * R * .9); } }
     else { P(-R, -R * .14); P(R, -R * .14); P(R, R * .14); P(-R, R * .14); } }
   const hp = size === 4 ? 14 : kind === 'iron' ? size : 1;
-  return { x, y, vx: Math.cos(dir) * sp, vy: Math.sin(dir) * sp, a: rand(0, TAU), spin, size, r: R, pts, kind, hp, flash: 0, shape, col: FIELDS[kind].col || null };
+  const ventP = kind === 'belt' ? .38 : kind === 'volatile' ? .3 : kind === 'iron' ? .15 : 0; // some rocks vent hot steam now and then
+  return { x, y, vx: Math.cos(dir) * sp, vy: Math.sin(dir) * sp, a: rand(0, TAU), spin, size, r: R, pts, kind, hp, flash: 0, shape, vent: size >= 2 && Math.random() < ventP ? { s: 0, t: rand(1.5, 5), puff: 0 } : null,
+    col: kind === 'belt' ? `hsl(${Math.floor(rand(0, 360))},85%,62%)` : FIELDS[kind].col || null };
 }
 const UPGRADES = [
   ['POWER CELL +25', () => up.maxPower = Math.min(200, up.maxPower + 25)],
@@ -833,7 +857,14 @@ function update(dt) {
     for (let j = rocks.length - 1; j >= 0; j--) if (rocks[j].size < 4 && wdist(bl, rocks[j]) < bl.r + rocks[j].r * 0.5) breakRock(j);
     if (ship.alive && ship.inv <= 0 && wdist(bl, ship) < bl.r) { if (ship.shield) shieldHit(12, ship.x, ship.y); else hurtShip(1 / 3); } }
   // rocks
-  for (const r of rocks) { if (r.flash > 0) r.flash -= dt; r.x += r.vx * dt; r.y += r.vy * dt; r.a += r.spin * dt; wrap(r); }
+  for (const r of rocks) { if (r.flash > 0) r.flash -= dt; r.x += r.vx * dt; r.y += r.vy * dt; r.a += r.spin * dt; wrap(r);
+    const v = r.vent; if (v) { v.t -= dt; // idle, then a warning glow, then a burst of steam
+      if (v.s === 0 && v.t <= 0) { v.s = 1; v.t = 1.1; } else if (v.s === 1 && v.t <= 0) { v.s = 2; v.t = 1.7; noise(0.7, 0.09, 3500); } else if (v.s === 2) { v.puff -= dt; if (v.puff <= 0) { v.puff = 0.07; const a = rand(0, TAU); steam.push({ x: r.x + Math.cos(a) * r.r * 0.8, y: r.y + Math.sin(a) * r.r * 0.8, vx: Math.cos(a) * 55 + r.vx * 0.4, vy: Math.sin(a) * 55 + r.vy * 0.4, age: 0, life: 3.4 }); } if (v.t <= 0) { v.s = 0; v.t = rand(3.5, 7); } } } }
+  let scald = false; for (let i = steam.length - 1; i >= 0; i--) { const q = steam[i]; q.age += dt; q.x += q.vx * dt; q.y += q.vy * dt; q.vx *= 1 - dt * .5; q.vy *= 1 - dt * .5; wrap(q); q.rad = 8 + q.age * 17; if (q.age >= q.life) { steam.splice(i, 1); continue; }
+    if (ship.alive && ship.inv <= 0 && wdist(ship, q) < q.rad * 0.75 + 8) scald = true; }
+  if (scald) { // steam is scalding: it burns your power cell, and with the cell empty the shield cuts out
+    ship.energy = Math.max(0, ship.energy - 42 * dt); ship.rechargeDelay = 1.2; shake = Math.max(shake, 3); if (ship.energy <= 0) { if (ship.shield) lowerShield(true); ship.locked = true; }
+    if (performance.now() - steamNote > 6000) { steamNote = performance.now(); voiceSay('STEAM! Keep clear of the vents.', 3); } }
   // bullets
   for (let i = bullets.length - 1; i >= 0; i--) { const b = bullets[i];
     b.x += b.vx * dt; b.y += b.vy * dt; wrap(b); b.life -= dt; if (b.life <= 0) bullets.splice(i, 1); }
@@ -889,6 +920,38 @@ function update(dt) {
 }
 const pick = a => a[Math.floor(Math.random() * a.length)];
 
+
+// ---------- Backdrops: each field happens somewhere real, with a NASA photo of the planet behind the rocks ----------
+const BACKDROP = {
+  standard: { loc: 'EARTH ORBIT', p: [['earth', .80, .30, 165, [['moon', 1.55, 26, .14]]]] },
+  belt:     { loc: 'THE MAIN ASTEROID BELT', p: [['jupiter', .85, .20, 150, [['moon', 1.5, 18, .3], ['moon', 2.0, 13, .2]]], ['mars', .10, .86, 44, []]] },
+  dense:    { loc: 'SATURN, THROUGH THE RINGS', p: [['saturn', .78, .30, 120, [['moon', 2.0, 20, .12]]]] },
+  ice:      { loc: 'NEPTUNE, FAR FROM THE SUN', p: [['neptune', .20, .30, 135, [['moon', 1.7, 19, .18]]]] },
+  ice2:     { loc: 'PLUTO, EDGE OF THE KUIPER BELT', p: [['pluto', .80, .72, 140, [['moon', 1.75, 24, .2]]]] },
+  iron:     { loc: 'MARS ORBIT', p: [['mars', .82, .72, 120, [['moon', 1.8, 11, .5], ['moon', 2.3, 9, .35]]]] },
+  volatile: { loc: 'MERCURY, THE HOT ROCKS', p: [['mercury', .18, .74, 88, []], ['sun', 1.0, -.02, 210, []]] },
+  comet:    { loc: 'INSIDE THE ORBIT OF THE SUN', p: [['sun', .88, .18, 185, []]] },
+  gravity:  { loc: 'JUPITER, THE GRAVITY GIANT', p: [['jupiter', .20, .70, 200, [['moon', 1.45, 20, .22], ['moon', 1.9, 15, .14], ['moon', 2.35, 17, .1]]]] },
+  debris:   { loc: 'LOW EARTH ORBIT', p: [['earth', .5, 1.32, 430, [['moon', 1.1, 36, .05]]]] },
+  mother:   { loc: 'URANUS, FAR FROM HOME', p: [['uranus', .85, .30, 155, []]] },
+};
+const backdropFor = f => BACKDROP[f === 'ice' && wave % 2 === 0 ? 'ice2' : f] || BACKDROP.standard;
+const BIMG = {}; for (const k of ['earth', 'moon', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'mercury', 'sun']) { const im = new Image(); im.src = 'cockpit/img/' + k + '.webp'; BIMG[k] = im; }
+const BHALO = { earth: '100,170,255', mars: '255,170,120', jupiter: '255,220,170', neptune: '90,140,255', uranus: '170,240,240', pluto: '255,200,180' };
+function drawBackdrop(t) {
+  const bd = field === 'ice' && wave % 2 === 0 ? BACKDROP.ice2 : BACKDROP[field] || BACKDROP.standard, ox = -(ship.x - W / 2) * 0.03, oy = -(ship.y - H / 2) * 0.03;
+  ctx.save(); ctx.shadowBlur = 0; ctx.globalAlpha = 0.78;
+  for (const [k, fx, fy, R, moons] of bd.p) { const im = BIMG[k]; if (!im || !im.complete || !im.naturalWidth) continue; const x = fx * W + ox, y = fy * H + oy;
+    const moonsDraw = (front) => { moons.forEach(([, f, mr, sp], i) => { const a = t * sp + i * 2.1, mx = x + Math.cos(a) * R * f, my = y + Math.sin(a) * R * f * 0.45, isFront = Math.sin(a) > 0; if (isFront !== front) return; const mi = BIMG.moon; if (mi.complete && mi.naturalWidth) ctx.drawImage(mi, mx - mr, my - mr, mr * 2, mr * 2); }); };
+    moonsDraw(false);
+    if (k === 'sun') { const g = ctx.createRadialGradient(x, y, R * .8, x, y, R * 3.2); g.addColorStop(0, 'rgba(255,190,70,.55)'); g.addColorStop(.4, 'rgba(255,120,30,.18)'); g.addColorStop(1, 'rgba(255,80,0,0)'); ctx.fillStyle = g; ctx.fillRect(x - R * 3.2, y - R * 3.2, R * 6.4, R * 6.4); ctx.drawImage(im, x - R, y - R, R * 2, R * 2); }
+    else if (k === 'saturn') { const w = R * 2 * 2.4, h = w * im.naturalHeight / im.naturalWidth; ctx.drawImage(im, x - w / 2, y - h * .42, w, h); }
+    else { const hc = BHALO[k]; if (hc) { const g = ctx.createRadialGradient(x, y, R * .96, x, y, R * 1.2); g.addColorStop(0, `rgba(${hc},.28)`); g.addColorStop(1, `rgba(${hc},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R * 1.2, 0, TAU); ctx.fill(); }
+      ctx.drawImage(im, x - R, y - R, R * 2, R * 2); const sh = ctx.createRadialGradient(x - R * .45, y - R * .4, R * .25, x, y, R * 1.02); sh.addColorStop(0, 'rgba(0,0,8,0)'); sh.addColorStop(1, 'rgba(0,0,8,.6)'); ctx.fillStyle = sh; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill(); }
+    moonsDraw(true); }
+  ctx.restore();
+}
+
 // ---------- Render ----------
 function poly(pts, close = true) { ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); if (close) ctx.closePath(); ctx.stroke(); }
 // draw an object at wrapped positions so it appears on both edges
@@ -943,7 +1006,7 @@ function render() {
   ctx.fillStyle = fx ? '#03040d' : '#000'; ctx.fillRect(0, 0, W, H);
   if (fx) for (const s of stars) { ctx.globalAlpha = (0.35 + 0.35 * Math.sin(s.tw)) * s.z; ctx.fillStyle = '#cfe'; ctx.fillRect(s.x, s.y, s.z * 2, s.z * 2); }
   ctx.globalAlpha = 1;
-
+  if (fx) drawBackdrop(t);
   ctx.save();
   if (fx && shake > 0.3) ctx.translate(rand(-shake, shake), rand(-shake, shake));
   ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -961,8 +1024,9 @@ function render() {
   }
   if (well) { neon('#c7f', 22); for (let k = 0; k < 4; k++) { const ph = t * 1.6 + k * 1.57, rad = 14 + k * 9 + 3 * Math.sin(t * 3 + k);
       ctx.globalAlpha = 0.9 - k * 0.18; ctx.beginPath(); ctx.arc(well.x, well.y, rad, ph, ph + 3.6); ctx.stroke(); } ctx.globalAlpha = 1; }
+  neon('#dff', 0); for (const q of steam) { ctx.globalAlpha = Math.max(0, Math.min(1, (q.life - q.age) / 1.6)) * 0.24; ctx.fillStyle = '#dff'; ctx.beginPath(); ctx.arc(q.x, q.y, q.rad, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1;
   for (const r of rocks) ghosted(r, r.r * 1.2, () => {
-    const pulse = r.kind === 'volatile' && Math.sin(t * 9 + r.a * 3) > 0.3;
+    const pulse = (r.kind === 'volatile' && Math.sin(t * 9 + r.a * 3) > 0.3) || (r.vent && r.vent.s === 1 && Math.sin(t * 18) > 0);
     neon(r.flash > 0 || pulse ? '#fff' : (r.col || rc), r.kind === 'volatile' ? 20 : 12);
     ctx.lineWidth = r.kind === 'iron' ? 3.2 : r.size === 4 ? 3.5 : 2;
     if (r.kind === 'comet') { const sp = Math.hypot(r.vx, r.vy) || 1, ux = -r.vx / sp, uy = -r.vy / sp, L = r.r * 5.5; // a glowing tail streams away from the way it is flying
@@ -1023,7 +1087,7 @@ function render() {
   } else if (state === 'story') { neon('#dff', 10); drawStory(); }
   else if (state === 'pause') { neon('#fff', 14); text('PAUSED', W / 2, H / 2, 48); neon('#9ef', 8); text(touchMode ? 'TAP THE PAUSE BUTTON TO RESUME' : 'PRESS P OR CLICK TO RESUME', W / 2, H / 2 + 40, 18); }
   else if (!rocks.length && !ufo && waveDelay > 0) { const nf = fieldFor(wave + 1); neon(FIELDS[nf].col || rc, 18); text('FIELD ' + (wave + 1) + '  -  ' + FIELDS[nf].name, W / 2, H / 2 + 40, 34); }
-  if (state === 'play' && banner.t > 0) { ctx.globalAlpha = Math.min(1, banner.t); neon(FIELDS[field].col || rc, 16); text(banner.text, W / 2, 110, 26); ctx.globalAlpha = 1; }
+  if (state === 'play' && banner.t > 0) { ctx.globalAlpha = Math.min(1, banner.t); neon(FIELDS[field].col || rc, 16); text(banner.text, W / 2, 110, 26); if (banner.loc) { neon('#9ef', 6); text(banner.loc, W / 2, 138, 14); } ctx.globalAlpha = 1; }
   if (state === 'play' && upBanner.t > 0) { ctx.globalAlpha = Math.min(1, upBanner.t); neon('#fd6', 18); text(upBanner.text, W / 2, H / 2 - 20, 30); ctx.globalAlpha = 1; }
   if (subT > 0 && state !== 'story') { // voice subtitles
     ctx.globalAlpha = Math.min(1, subT * 2); neon('#9fd', 8);
