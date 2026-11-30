@@ -43,20 +43,19 @@
   .pad .eb { position:absolute; left:14%; right:14%; bottom:-9px; height:6px; border-radius:3px; background:#000a; border:1px solid var(--c); overflow:hidden; pointer-events:none; }
   .pad .eb b { display:block; height:100%; width:100%; background:#35e07a; }
   #mutePad .slash { display:none; } #mutePad.muted .slash { display:block; } #mutePad.muted .wave { display:none; }
-  #padL { position:absolute; left:max(12px, env(safe-area-inset-left, 0px)); bottom:max(34px, 21dvh); width:calc(var(--u) * 3.1); height:calc(var(--u) * 2.45); }
+  #padL { position:absolute; left:max(10px, env(safe-area-inset-left, 0px)); bottom:max(26px, 17dvh); width:calc(var(--u) * 3.7); height:calc(var(--u) * 3.7); pointer-events:auto; touch-action:none; }
   #padR { position:absolute; right:max(12px, env(safe-area-inset-right, 0px)); bottom:max(40px, 24dvh); width:calc(var(--u) * 2.9); height:calc(var(--u) * 2.75); }
   #padT { position:absolute; top:max(8px, env(safe-area-inset-top, 0px)); right:max(10px, env(safe-area-inset-right, 0px)); display:flex; gap:10px; pointer-events:none; }
   #padT .pad { position:static; width:calc(var(--u) * .62); height:calc(var(--u) * .62); }
   #bPad { left:0; bottom:0; width:calc(var(--u) * 1.05); height:calc(var(--u) * 1.05); }
   #tPad { left:calc(var(--u) * 1.0); top:0; width:calc(var(--u) * 1.1); height:calc(var(--u) * 1.1); }
-      #turn { position:absolute; left:0; bottom:0; width:100%; height:calc(var(--u) * 1.15); border-radius:999px; pointer-events:auto; touch-action:none;
-    border:3px solid #3fb7ff; background:rgba(63,183,255,.18); box-shadow:0 0 14px #3fb7ff; opacity:.88; }
-  #turn::before, #turn::after { content:''; position:absolute; top:50%; width:0; height:0; border:calc(var(--u) * .2) solid transparent; transform:translateY(-50%); opacity:.7; }
-  #turn::before { left:calc(var(--u) * .18); border-right-color:#9fdcff; border-left-width:0; }
-  #turn::after { right:calc(var(--u) * .18); border-left-color:#9fdcff; border-right-width:0; }
-  #turn i { position:absolute; top:50%; left:50%; width:calc(var(--u) * .95); height:calc(var(--u) * .95); margin:calc(var(--u) * -.475) 0 0 calc(var(--u) * -.475); border-radius:50%;
-    background:radial-gradient(circle at 35% 30%, #bfe8ff, #3fb7ff 70%); box-shadow:0 0 16px #3fb7ff; transform:translateX(var(--tx, 0px)); pointer-events:none; }
-  #turn.on { opacity:1; }
+  /* the joystick: aim it where you want the ship to point; push it further out to thrust */
+  #turn { position:absolute; inset:9%; border-radius:50%; pointer-events:none; touch-action:none; border:3px solid #3fb7ff; background:radial-gradient(circle, rgba(63,183,255,.10), rgba(63,183,255,.26)); box-shadow:0 0 16px #3fb7ff, inset 0 0 22px rgba(63,183,255,.25); opacity:.9; }
+  #turn::before { content:''; position:absolute; inset:23%; border-radius:50%; border:2px dashed rgba(255,138,31,.75); }
+  #turn::after { content:'THRUST'; position:absolute; left:0; right:0; bottom:7%; text-align:center; font:700 calc(var(--u) * .2)/1 "Courier New", monospace; color:rgba(255,138,31,.85); letter-spacing:.1em; }
+  #turn i { position:absolute; top:50%; left:50%; width:calc(var(--u) * 1.15); height:calc(var(--u) * 1.15); margin:calc(var(--u) * -.575) 0 0 calc(var(--u) * -.575); border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #d8f1ff, #3fb7ff 70%); box-shadow:0 0 16px #3fb7ff; transform:translate(var(--tx, 0px), var(--ty, 0px)); pointer-events:none; }
+  #turn.on { opacity:1; } #turn.thr i { background:radial-gradient(circle at 35% 30%, #ffe3c0, #ff8a1f 70%); box-shadow:0 0 22px #ff8a1f; }
   #fPad { right:0; bottom:0; width:calc(var(--u) * 1.65); height:calc(var(--u) * 1.65); }
   #sPad { left:0; bottom:0; width:calc(var(--u) * 1.05); height:calc(var(--u) * 1.05); }
   #gPad { left:calc(var(--u) * .3); top:0; width:calc(var(--u) * 1.1); height:calc(var(--u) * 1.1); }
@@ -76,8 +75,7 @@
     <button class="pad" data-pad="pause" style="--c:#8fa0cc;--bg:rgba(143,160,204,.22)" aria-label="Pause"><svg viewBox="0 0 24 24"><path class="f" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
   </div>
   <div id="padL">
-    <button class="pad" id="tPad" data-pad="thrust" style="--c:#ff8a1f;--bg:rgba(255,138,31,.30)" aria-label="Thrust"><svg viewBox="0 0 24 24"><path class="f" d="M12 3l8 10h-5v8H9v-8H4z"/></svg></button>
-    <div id="turn" aria-label="Slide left or right to rotate"><i></i></div>
+<div id="turn" aria-label="Joystick: aim the ship, push far to thrust"><i></i></div>
   </div>
   <div id="padR">
     <button class="pad" id="wPad" data-pad="hyper" style="--c:#b06cff;--bg:rgba(176,108,255,.28)" aria-label="Warp"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7.5a4.5 4.5 0 1 0 4.5 4.5"/><circle class="f" cx="12" cy="12" r="1.4"/></svg></button>
@@ -452,15 +450,15 @@ padsEl.addEventListener('pointermove', e => {
 const endPointer = e => { if (pointers.delete(e.pointerId)) refreshTouch(); };
 for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) padsEl.addEventListener(ev, endPointer);
 padsEl.addEventListener('contextmenu', e => e.preventDefault());
-// Rotation slider: drag your thumb left or right to turn (the further from the middle, the faster). It never thrusts.
-let turnAxis = 0, turnId = null; const turnEl = document.getElementById('turn');
-function turnSet(e) { const r = turnEl.getBoundingClientRect(), half = r.width / 2 - r.height * .3; const a = Math.max(-1, Math.min(1, (e.clientX - (r.left + r.width / 2)) / half));
-  turnAxis = Math.abs(a) < 0.12 ? 0 : a; turnEl.style.setProperty('--tx', a * half * 0.85 + 'px'); }
-function turnEnd(e) { if (e && turnId !== e.pointerId) return; turnId = null; turnAxis = 0; turnEl.classList.remove('on'); turnEl.style.setProperty('--tx', '0px'); }
-turnEl.addEventListener('pointerdown', e => { e.preventDefault(); window.focus(); audio(); touchMode = true; turnId = e.pointerId; turnEl.classList.add('on'); try { turnEl.setPointerCapture(e.pointerId); } catch (err) {} turnSet(e); });
-turnEl.addEventListener('pointermove', e => { if (turnId === e.pointerId) turnSet(e); });
-for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) turnEl.addEventListener(ev, turnEnd);
-turnEl.addEventListener('contextmenu', e => e.preventDefault());
+// Joystick: aim it where you want the ship to point and the ship turns to face that way; push it further out and the ship thrusts.
+let turnAxis = 0, turnId = null, stickA = 0, stickM = 0, stickOn = false; const turnEl = document.getElementById('turn'), padLEl = document.getElementById('padL');
+function turnSet(e) { const r = turnEl.getBoundingClientRect(), R = r.width / 2 * .78, dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy), k = d > R ? R / d : 1;
+  stickM = Math.min(1, d / R); stickA = Math.atan2(dy, dx); stickOn = stickM > 0.2; turnEl.style.setProperty('--tx', dx * k + 'px'); turnEl.style.setProperty('--ty', dy * k + 'px'); turnEl.classList.toggle('thr', stickOn && stickM > 0.55); }
+function turnEnd(e) { if (e && turnId !== e.pointerId) return; turnId = null; stickOn = false; stickM = 0; turnEl.classList.remove('on', 'thr'); turnEl.style.setProperty('--tx', '0px'); turnEl.style.setProperty('--ty', '0px'); }
+padLEl.addEventListener('pointerdown', e => { e.preventDefault(); window.focus(); audio(); touchMode = true; turnId = e.pointerId; turnEl.classList.add('on'); try { padLEl.setPointerCapture(e.pointerId); } catch (err) {} turnSet(e); });
+padLEl.addEventListener('pointermove', e => { if (turnId === e.pointerId) turnSet(e); });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) padLEl.addEventListener(ev, turnEnd);
+padLEl.addEventListener('contextmenu', e => e.preventDefault());
 function releaseAll() { pointers.clear(); refreshTouch(); turnEnd(); }
 
 // If the browser never tells us a finger lifted (the buttons were hidden, the app lost focus, an edge swipe), let everything go
@@ -754,10 +752,11 @@ function update(dt) {
   }
   // ship
   if (ship.alive) {
-    const kTurn = keys.ArrowLeft || keys.ArrowRight || keys.KeyA || keys.KeyD || tkeys.ArrowLeft || tkeys.ArrowRight;
+    const kTurn = keys.ArrowLeft || keys.ArrowRight || keys.KeyA || keys.KeyD || tkeys.ArrowLeft || tkeys.ArrowRight || stickOn;
     if (keys.ArrowLeft || keys.KeyA || tkeys.ArrowLeft) ship.a -= up.turn * dt;
     if (keys.ArrowRight || keys.KeyD || tkeys.ArrowRight) ship.a += up.turn * dt;
-    if (turnAxis) ship.a += up.turn * turnAxis * Math.abs(turnAxis) * 1.25 * dt;
+    let stickThrust = false;
+    if (stickOn) { let da = stickA - ship.a; da = Math.atan2(Math.sin(da), Math.cos(da)); const step = up.turn * 1.5 * dt; ship.a += Math.abs(da) < step ? da : Math.sign(da) * step; stickThrust = stickM > 0.55 && Math.abs(da) < 0.7; } // point the stick, the ship follows; push far to thrust
     let mThrust = false;
     if (mouse.on && !kTurn) { // mouse / touchpad: the ship points at the cursor; pull the cursor outside the ring to fly toward it
       const dx = mouse.x - ship.x, dy = mouse.y - ship.y, d = Math.hypot(dx, dy);
@@ -770,8 +769,8 @@ function update(dt) {
       if (da < 0.3) mAuto = rocks.some(r => Math.hypot(r.x - mouse.x, r.y - mouse.y) < r.r + 22) || (ufo && Math.hypot(ufo.x - mouse.x, ufo.y - mouse.y) < ufo.r + 26);
     }
     if ((mouse.l || mAuto || keys.ShiftLeft || keys.ShiftRight) && state === 'play') { mFireT -= dt; if (mFireT <= 0) { fire(); mFireT = 0.17; } } else mFireT = 0;
-    ship.thrusting = !!(keys.ArrowUp || keys.KeyW || tkeys.ArrowUp || mThrust);
-    const tFac = (mThrust && !(keys.ArrowUp || keys.KeyW || tkeys.ArrowUp)) ? 0.55 : 1; // the mouse pulls gently
+    ship.thrusting = !!(keys.ArrowUp || keys.KeyW || tkeys.ArrowUp || mThrust || stickThrust);
+    const tFac = (mThrust && !(keys.ArrowUp || keys.KeyW || tkeys.ArrowUp || stickThrust)) ? 0.55 : 1; // the mouse pulls gently
     if (ship.thrusting) { ship.vx += Math.cos(ship.a) * up.thrust * tFac * dt; ship.vy += Math.sin(ship.a) * up.thrust * tFac * dt;
       particles.push({ x: ship.x - Math.cos(ship.a) * 10, y: ship.y - Math.sin(ship.a) * 10,
         vx: -Math.cos(ship.a) * 90 + rand(-25, 25), vy: -Math.sin(ship.a) * 90 + rand(-25, 25), life: 0.3, color: '#fa4' }); }
@@ -988,7 +987,7 @@ function render() {
     neon('#fff', 10); text(touchMode ? 'TAP ANYWHERE TO START' : 'PRESS ENTER OR SPACE TO START', W / 2, H / 2 + 10, 22);
     if (touchMode && !standalone && !document.fullscreenElement && !document.documentElement.requestFullscreen) { neon('#9ef', 6); text('FULL SCREEN: SHARE  >  ADD TO HOME SCREEN, THEN OPEN IT FROM THERE', W / 2, H / 2 + 52, 13); }
     neon('#9ef', 6);
-    if (touchMode) { text('LEFT THUMB: STEER AND THRUST', W / 2, H / 2 + 60, 16); text('RIGHT THUMB: FIRE (HOLD) \u00B7 SHIELD \u00B7 BOMB \u00B7 WARP', W / 2, H / 2 + 86, 16); }
+    if (touchMode) { text('LEFT THUMB: JOYSTICK - AIM THE SHIP, PUSH FAR TO THRUST', W / 2, H / 2 + 60, 16); text('RIGHT THUMB: FIRE (HOLD) \u00B7 SHIELD \u00B7 BOMB \u00B7 WARP', W / 2, H / 2 + 86, 16); }
     else { text('← → ROTATE   ↑ THRUST   SHIFT / CLICK FIRE   H HYPERSPACE', W / 2, H / 2 + 60, 16); text('SPACE: HOLD = SHIELD   TAP = GRENADE   (S and B work too)', W / 2, H / 2 + 112, 16);
       text('P PAUSE   M MUTE   V VOICE COMMANDS   C CRT EFFECTS', W / 2, H / 2 + 86, 16); }
     if (touchMode && !standalone && location.hostname.endsWith('github.io')) { neon('#fd6', 6); text('TIP: SHARE > ADD TO HOME SCREEN FOR FULL SCREEN', W / 2, H / 2 + 130, 15); }
