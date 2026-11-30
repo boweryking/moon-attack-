@@ -554,7 +554,8 @@ let waveDelay = 0, respawnT = 0, startHi = 0, ufoSeen = 0, fromRestart = false;
 const freshUp = () => ({ maxPower: 100, recharge: 15, turn: 4.2, thrust: 260, maxSpeed: 420, maxBullets: 4, shots: 1, grenades: 2, n: 0, spread: false, spreadT: 0, spreadCool: 0 });
 let up = freshUp();
 const tier = () => Math.min(3, Math.floor(up.n / 3));
-const shipCol = () => ['#bff', '#7ff', '#9f9', '#fd6'][tier()];
+const shipCol = () => ['#7ff', '#9f9', '#fd6', '#fd6'][tier()];
+const bulletCol = () => ['#fff', '#8f8', '#fc6', '#fc6'][tier()];
 let respawnWait = 0;
 function makeShip() {
   return { x: W / 2, y: H / 2, vx: 0, vy: 0, a: -Math.PI / 2, alive: true, inv: 3, cool: 0, thrusting: false, r: 12,
@@ -640,7 +641,7 @@ const UPGRADES = [
 function grantUpgrade() { // after each cleared field: the next upgrade is installed automatically
   const [name, fn] = UPGRADES[up.n < UPGRADES.length ? up.n : 7 + (up.n - UPGRADES.length) % 3];
   const before = tier(); fn(); up.n++;
-  upBanner = { text: 'UPGRADE: ' + name + (tier() > before ? '   -   NEW HULL' : ''), t: 4.2 };
+  upBanner = { text: 'UPGRADE: ' + name + (tier() > before ? '   -   NEW SHIP' : ''), t: 4.2 };
   sfx.upgrade(); say('ann_upgrade', 'Upgrade installed: ' + name.toLowerCase() + '.', 2);
   if (ship.alive) { ring(ship.x, ship.y, 90, shipCol()); burst(ship.x, ship.y, 24, 150, shipCol()); }
 }
@@ -652,14 +653,14 @@ function applyWell(o, dt, k) { // pull toward the gravity well, with a soft core
 
 // ---------- Actions ----------
 function fire() {
-  const triple = up.spread && up.spreadT > 0;
+  const triple = up.spread && up.spreadT > 0, T = tier(), shots = Math.max(up.shots, T >= 2 ? 2 : 1), spd = T === 1 ? 640 : 520;
   if (ship.shield && voiceShield && !keys.KeyS && !keys.Space) { voiceShield = false; lowerShield(false); } // firing drops a voice shield
-  if (bullets.length >= up.maxBullets * (triple ? 3 : up.shots) || ship.shield) return; // no firing with the shield up
-  const angles = triple ? [-0.2, 0, 0.2] : [0], offs = up.shots === 2 && !triple ? [-6, 6] : [0];
+  if (bullets.length >= up.maxBullets * (triple ? 3 : shots) || ship.shield) return; // no firing with the shield up
+  const angles = triple ? [-0.2, 0, 0.2] : [0], offs = shots === 2 && !triple ? [-6, 6] : [0];
   for (const da of angles) for (const off of offs) { const ang = ship.a + da;
     bullets.push({ x: ship.x + Math.cos(ship.a) * 14 - Math.sin(ship.a) * off, y: ship.y + Math.sin(ship.a) * 14 + Math.cos(ship.a) * off,
-      vx: ship.vx + Math.cos(ang) * 520, vy: ship.vy + Math.sin(ang) * 520, life: 0.95 }); }
-  sfx.fire();
+      vx: ship.vx + Math.cos(ang) * spd, vy: ship.vy + Math.sin(ang) * spd, life: T === 1 ? 1.15 : 0.95, big: T === 1, col: bulletCol() }); }
+  if (T === 0) sfx.fire(); else if (T === 1) { tone(1500, 0.09, 'sawtooth', 0.05, -1100); tone(2300, 0.05, 'square', 0.03, -1500); } else { tone(300, 0.14, 'square', 0.07, -150); tone(450, 0.1, 'sawtooth', 0.04, -250); }
 }
 function grenade() { // local blast around the ship, not the whole screen
   if (up.grenades <= 0 || !ship.alive) return;
@@ -686,7 +687,7 @@ function hitUfo(b, dmg = 1) { // alien chiefs take several hits
   ufo.flash = 0.18; sfx.shieldHit(); burst(b.x, b.y, 8, 100, '#f9f'); shake = Math.max(shake, 3); if (ufo.small) ufo.vy = pick([-130, 130, 0]);
 }
 function hitRock(j, b) { // iron rocks and the mother rock take several hits
-  const r = rocks[j]; r.hp--;
+  const r = rocks[j]; r.hp -= b.big ? 2 : 1; // Interceptor shots hit harder
   if (r.hp > 0) { r.flash = 0.15; sfx.shieldHit(); burst(b.x, b.y, 6, 90, '#fff'); shake = Math.max(shake, 2); } else breakRock(j);
 }
 function hyperspace() {
@@ -887,7 +888,7 @@ function update(dt) {
   // collisions: bullets vs rocks / ufo
   for (let i = bullets.length - 1; i >= 0; i--) { const b = bullets[i]; let hit = false;
     for (let j = rocks.length - 1; j >= 0; j--) if (wdist(b, rocks[j]) < rocks[j].r) { hitRock(j, b); hit = true; break; }
-    if (!hit && ufo && wdist(b, ufo) < ufo.r + 3) { hitUfo(b); hit = true; }
+    if (!hit && ufo && wdist(b, ufo) < ufo.r + 3) { hitUfo(b, b.big ? 2 : 1); hit = true; }
     if (hit) bullets.splice(i, 1); }
   // ufo bullets / ufo vs rocks
   if (ufo) for (let j = rocks.length - 1; j >= 0; j--) if (wdist(ufo, rocks[j]) < rocks[j].r + ufo.r) { breakRock(j); burst(ufo.x, ufo.y, 18, 130); ufo = null; break; }
@@ -962,19 +963,27 @@ function ghosted(o, rad, fn) {
     ctx.save(); ctx.translate(x, y); fn(); ctx.restore();
   }
 }
-function shipPath() { // the hull changes shape every three upgrades
-  switch (tier()) {
-    case 0: return [[16, 0], [-12, -10], [-7, 0], [-12, 10]];
-    case 1: return [[18, 0], [2, -6], [-8, -14], [-12, -10], [-7, 0], [-12, 10], [-8, 14], [2, 6]];
-    case 2: return [[20, 0], [6, -5], [-2, -16], [-10, -16], [-8, -6], [-14, -8], [-9, 0], [-14, 8], [-8, 6], [-10, 16], [-2, 16], [6, 5]];
-    default: return [[22, 0], [8, -6], [0, -18], [-8, -20], [-10, -8], [-16, -10], [-11, 0], [-16, 10], [-10, 8], [-8, 20], [0, 18], [8, 6]];
-  }
+// Three hulls: VIPER (start), INTERCEPTOR (faster, harder-hitting shots), X-FIGHTER (twin cannons). Nose points +x; parts are [points, closed].
+const HULLS = [
+  { flame: [[-12, -4], [-12, 4]], parts: [
+    [[[16, 0], [10, -2.5], [2, -4], [-8, -12], [-11, -12], [-9, -5], [-12, -4], [-12, 4], [-9, 5], [-11, 12], [-8, 12], [2, 4], [10, 2.5]], 1],
+    [[[16, 0], [4, 0]], 0], [[[10, -2.5], [4, 0], [10, 2.5]], 0], [[[-9, -5], [-4, 0], [-9, 5]], 0], [[[2, -4], [-1, -9]], 0], [[[2, 4], [-1, 9]], 0]] },
+  { flame: [[-11, -3], [-11, 3]], parts: [
+    [[[14, 0], [4, -3], [-4, -13], [-9, -13], [-6, -4], [-11, -3], [-11, 3], [-6, 4], [-9, 13], [-4, 13], [4, 3]], 1],
+    [[[14, 0], [-2, 0]], 0], [[[6, -2], [0, -1.5], [0, 1.5], [6, 2]], 1], [[[-4, -13], [-1, -4]], 0], [[[-4, 13], [-1, 4]], 0]] },
+  { flame: [[-10, -2], [-10, 2]], parts: [
+    [[[15, 0], [6, -1.5], [-10, -2], [-10, 2], [6, 1.5]], 1],
+    [[[4, -1.5], [-2, -14], [-9, -15], [-9, -12], [-6, -3]], 1], [[[4, 1.5], [-2, 14], [-9, 15], [-9, 12], [-6, 3]], 1],
+    [[[-2, -14], [8, -14]], 0], [[[-2, 14], [8, 14]], 0], [[[8, -14], [10, -14]], 0],
+    [[[2, -1], [-1, -1], [-1, 1], [2, 1]], 1], [[[-10, -2], [-13, -2], [-13, 2], [-10, 2]], 1]] },
+];
+const hull = () => HULLS[Math.min(2, tier())];
+function drawHull(thrust) {
+  const h = hull(); for (const [pts, cl] of h.parts) poly(pts, !!cl);
+  if (thrust && Math.random() < 0.75) for (let i = 0; i < h.flame.length; i += 2) { const a = h.flame[i], b = h.flame[i + 1]; poly([a, [a[0] - 7 - Math.random() * 9, (a[1] + b[1]) / 2], b], false); }
 }
-function drawShip(x, y, a, thrust) {
-  ctx.save(); ctx.translate(x, y); ctx.rotate(a); poly(shipPath());
-  if (thrust && Math.random() < 0.7) poly([[-8, -5], [-18 - Math.random() * 8, 0], [-8, 5]], false);
-  ctx.restore();
-}
+function drawHullFlame() { const h = hull(); if (Math.random() < 0.8) for (let i = 0; i < h.flame.length; i += 2) { const a = h.flame[i], b = h.flame[i + 1]; poly([a, [a[0] - 7 - Math.random() * 12, (a[1] + b[1]) / 2], b], false); } }
+function drawShip(x, y, a, thrust) { ctx.save(); ctx.translate(x, y); ctx.rotate(a); drawHull(thrust); ctx.restore(); }
 function text(s, x, y, size, align = 'center') { ctx.font = `${size}px "Courier New", monospace`; ctx.textAlign = align; ctx.fillText(s, x, y); }
 
 // ---------- Visual FX ----------
@@ -1041,7 +1050,7 @@ function render() {
     ctx.lineWidth = 2; });
   for (const r of rocks) if (r.size === 4) { neon('#fc4', 10); ctx.lineWidth = 1.5; ctx.strokeRect(W / 2 - 150, 54, 300, 8); ctx.fillRect(W / 2 - 150, 54, 300 * Math.max(0, r.hp) / 14, 8); ctx.lineWidth = 2; }
   neon('#ff7', 14);
-  for (const b of bullets) ghosted(b, 12, () => { ctx.fillRect(-2, -2, 4, 4); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-b.vx * 0.025, -b.vy * 0.025); ctx.stroke(); });
+  for (const b of bullets) ghosted(b, 12, () => { ctx.strokeStyle = ctx.fillStyle = b.col || '#fff'; if (b.big) ctx.fillRect(-3, -3, 6, 6); ctx.fillRect(-2, -2, 4, 4); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-b.vx * 0.025, -b.vy * 0.025); ctx.stroke(); });
   neon('#f55', 12);
   for (const b of ufoBullets) ghosted(b, 8, () => ctx.fillRect(-2, -2, 4, 4));
   if (ufo) ghosted(ufo, 30, () => { const s = ufo.small ? 0.55 : 1; ctx.scale(s, s);
@@ -1051,8 +1060,8 @@ function render() {
     poly([[-8, -4], [-5, -12], [5, -12], [8, -4]]);
     for (let k = -1; k <= 1; k++) { ctx.fillStyle = (Math.floor(t * 6) + k) % 2 ? '#ff6' : '#f4a'; ctx.fillRect(k * 9 - 1.5, 5, 3, 3); } });
   if (ship.alive && (ship.inv <= 0 || Math.floor(ship.inv * 10) % 2 === 0)) ghosted(ship, 30, () => {
-    ctx.rotate(ship.a); neon(shipCol(), 16); poly(shipPath());
-    if (ship.thrusting && Math.random() < 0.8) { neon('#fa3', 18); poly([[-8, -5], [-18 - Math.random() * 10, 0], [-8, 5]], false); } });
+    ctx.rotate(ship.a); neon(shipCol(), 16); drawHull(false);
+    if (ship.thrusting) { neon('#fa3', 18); drawHullFlame(); } });
   if (ship.alive && ship.shield) { // force field bubble, color shows remaining energy
     const e = ship.energy, col = e > 50 ? '#6cf' : e > 25 ? '#fc4' : '#f55', flick = e < 25 && Math.random() < 0.4;
     ghosted(ship, 34, () => { neon(col, 20);
