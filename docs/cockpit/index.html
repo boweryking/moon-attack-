@@ -215,9 +215,9 @@
   const DIFFS = { easy: { en: .5, bolt: .55, fire: 1.9, dmg: .5, turn: .65, rock: .55 }, normal: { en: .78, bolt: .82, fire: 1.25, dmg: .8, turn: .85, rock: .85 }, hard: { en: 1, bolt: 1, fire: 1, dmg: 1, turn: 1, rock: 1 } };
   let D = DIFFS.easy; try { const sv = localStorage.getItem('ck_diff'); if (DIFFS[sv]) D = DIFFS[sv]; } catch (x) {}
   const ROUTE = [
-    { n: 'EARTH', t: 'earth', waves: 1, leg: 40, belt: .15, al: 0, av: 0 }, { n: 'MOON', t: 'moon', waves: 3, leg: 120, belt: .85, al: .2, av: 0 }, { n: 'MARS', t: 'mars', waves: 3, leg: 150, belt: 1, al: .35, av: 0, job: 'flagship' },
-    { n: 'JUPITER', t: 'jup', waves: 3, leg: 130, belt: .4, al: .4, av: 1 }, { n: 'SATURN', t: 'ring', waves: 3, leg: 130, belt: .4, al: .5, av: 1 }, { n: 'URANUS', t: 'uran', waves: 3, leg: 130, belt: .35, al: .55, av: 2 },
-    { n: 'NEPTUNE', t: 'nep', waves: 3, leg: 130, belt: .35, al: .6, av: 2 }, { n: 'PLUTO', t: 'plu', waves: 4, leg: 140, belt: .5, al: .7, av: 3 }, { n: 'VENUS', t: 'ven', waves: 4, leg: 130, belt: .3, al: .7, av: 3 }, { n: 'MERCURY', t: 'mer', waves: 5, leg: 0, belt: 0, al: .8, av: 3 }];
+    { n: 'EARTH', t: 'earth', waves: 1, leg: 40, belt: .15, al: 0, av: 0 }, { n: 'MOON', t: 'moon', waves: 3, leg: 120, belt: .85, al: .2, av: 0, station: 'LUNA DEPOT' }, { n: 'MARS', t: 'mars', waves: 3, leg: 150, belt: 1, al: .35, av: 0, job: 'flagship' },
+    { n: 'JUPITER', t: 'jup', waves: 3, leg: 130, belt: .4, al: .4, av: 1 }, { n: 'SATURN', t: 'ring', waves: 3, leg: 130, belt: .4, al: .5, av: 1, station: 'RING HARBOR' }, { n: 'URANUS', t: 'uran', waves: 3, leg: 130, belt: .35, al: .55, av: 2 },
+    { n: 'NEPTUNE', t: 'nep', waves: 3, leg: 130, belt: .35, al: .6, av: 2, station: 'TRITON TERMINAL' }, { n: 'PLUTO', t: 'plu', waves: 4, leg: 140, belt: .5, al: .7, av: 3 }, { n: 'VENUS', t: 'ven', waves: 4, leg: 130, belt: .3, al: .7, av: 3, station: 'CLOUD DOCK' }, { n: 'MERCURY', t: 'mer', waves: 5, leg: 0, belt: 0, al: .8, av: 3 }];
   const ANAMES = ['RAIDER', 'URCHIN', 'CLAW', 'TRIAD'], ACOL = ['#9dff3a', '#c27bff', '#ff7a3a', '#5ff0ff'];
   const acol = e => e.boss ? '#ffd23d' : ACOL[e.av || 0], alname = e => e.boss ? 'FLAGSHIP' : ANAMES[e.av || 0];
   const FACTS = {
@@ -235,6 +235,70 @@
   const NEBP = [['60,120,255', '40,200,200', '120,160,255', '80,100,220'], ['120,60,200', '40,160,200', '220,70,150', '90,80,220'], ['230,100,60', '200,60,90', '240,160,80', '150,60,60'], ['220,170,90', '230,120,60', '120,90,50', '200,150,100'], ['90,200,170', '60,150,200', '140,230,200', '60,110,170'], ['70,120,230', '40,60,180', '110,70,210', '50,150,220'], ['200,120,220', '120,90,200', '230,150,200', '90,70,170'], ['150,170,200', '90,110,150', '200,210,230', '70,90,130'], ['240,200,90', '230,140,50', '255,230,150', '190,120,60'], ['255,160,60', '240,90,40', '255,210,120', '200,70,30']];
   const TR = { on: false, step: 0, started: false, hold: 0, p: 0, acc: 0, py: 0, rings: [], ri: 0, bombs: 0, flips: 0, shield: 0, fast: 0 };
   const J = { i: 0, phase: 'fight', cleared: 0, need: 1, waveLive: false, t: 0, dur: 0, warp: 0, flashW: 0, fired: {}, done: false, raids: 0 };
+  // ---------- Refuel station: fly the gold ring corridor into the bay, dock, refuel, launch ----------
+  const DK = { on: false, stage: '', S: [0, 0, 0], A: [0, 0, -1], X: [1, 0, 0], rings: [450, 340, 230, 120], ri: 0, t: 0, name: '', ready: false, from: [100, 100, 3], scroll: 0, tick: 0, lost: 0 };
+  const dkW = (lx, ly, lz) => [DK.S[0] + DK.X[0] * lx + DK.A[0] * lz, DK.S[1] + ly, DK.S[2] + DK.X[2] * lx + DK.A[2] * lz];
+  function beginDock() {
+    const R = ROUTE[J.i]; J.waveLive = false; J.phase = 'dock'; J.fired = {}; DK.on = true; DK.stage = 'approach'; DK.name = R.station; DK.ri = 0; DK.t = 0; DK.ready = false; DK.lost = 0;
+    rocks.length = jets.length = ebolts.length = shots.length = 0; sats.length = 0; target = null; const sY = Math.sin(yaw), cY = Math.cos(yaw);
+    DK.A = [-sY, 0, -cY]; DK.X = [cY, 0, -sY]; DK.S = [sY * 1150, 30, cY * 1150]; AU.chime(); DR.say('arrive', true); J.flashW = .4;
+    say(DK.name + ' is hailing us, Captain. Wave cleared. Fly through the gold rings to the landing bay, and slow down for the last stretch. Refuel and repairs are free.', 8);
+  }
+  function dockTick(dt) {
+    DK.t += dt; J.warp = 0; DK.scroll += dt;
+    if (DK.stage === 'approach') {
+      if (DK.ri < DK.rings.length) { const C = dkW(0, 0, DK.rings[DK.ri]); if (Math.hypot(C[0], C[1], C[2]) < 90) { DK.ri++; AU.chime(); say(DK.ri < DK.rings.length ? 'Ring ' + DK.ri + ' of ' + DK.rings.length + '.' : 'Final approach. The tractor beam has you. Easy now.', 2.6, DK.ri === DK.rings.length); } }
+      else { const T = dkW(0, 0, 48), d = Math.hypot(T[0], T[1], T[2]) || 1, sp = Math.min(100, d * .45 + 12); for (let k = 0; k < 3; k++) vel[k] += (T[k] / d * sp - vel[k]) * Math.min(1, 2.4 * dt); if (d < 36) { DK.stage = 'land'; DK.t = 0; DK.scroll = 0; AU.whoosh(); say('Docking clamps engaged. Welcome to ' + DK.name + '.', 4); } }
+      const dS = Math.hypot(DK.S[0], DK.S[1], DK.S[2]), lz = -(DK.S[0] * DK.A[0] + DK.S[1] * DK.A[1] + DK.S[2] * DK.A[2]);
+      if (DK.ri > 0 && DK.ri < DK.rings.length && (dS > 1500 || lz < -120)) { DK.ri = 0; DK.lost++; say('Wave off. Line up on the first ring and try again.', 4); }
+      if (DK.t > 30 && !DK.hint1 && DK.ri === 0) { DK.hint1 = 1; say('The station is dead ahead. Hold Up or push the stick forward and steer through the gold ring.', 6); }
+    } else {
+      vel[0] = vel[1] = vel[2] = 0; if (DK.stage === 'land') { if (DK.t > 3.3) { DK.stage = 'refuel'; DK.t = 0; DK.from = [hull, energy, grenades]; DK.tick = 0; say('Refuel and repair under way.', 4); } }
+      else if (DK.stage === 'refuel') { const p = clamp((DK.t - .8) / 5.4, 0, 1); hull = DK.from[0] + (100 - DK.from[0]) * p; energy = DK.from[1] + (100 - DK.from[1]) * p; shieldLock = false; grenades = Math.max(grenades, Math.min(6, Math.round(DK.from[2] + 3 * p)));
+        DK.tick -= dt; if (p < 1 && DK.tick <= 0) { DK.tick = .28; AU.blip(); }
+        if (p >= 1 && !DK.ready) { DK.ready = true; DK.from = [100, 100, grenades]; score += 250; AU.chime(); DR.say('happy', true); say('All systems restored. Hull, shields and grenades are full. Press Enter or tap to launch.', 6); } if (DK.ready && DK.t > 14) launchDock(); }
+      else if (DK.stage === 'depart') { if (DK.t > 2.4) endDock(); } }
+  }
+  function launchDock() { if (DK.stage !== 'refuel') return; DK.stage = 'depart'; DK.t = 0; DK.scroll = 0; AU.whoosh(); say('Clear to launch. Safe travels, Captain.', 3); }
+  function endDock() { DK.on = false; DK.stage = ''; J.flashW = 1; beginTransit(); }
+  const STM = (() => { const P = [], E = [], add = (x, y, z) => P.push([x, y, z]) - 1, poly = (n, r, z, cx = 0, cy = 0) => { const b = P.length; for (let i = 0; i < n; i++) add(cx + Math.cos(i / n * TAU) * r, cy + Math.sin(i / n * TAU) * r, z); for (let i = 0; i < n; i++) E.push([b + i, b + (i + 1) % n]); return b; },
+      rect = (cx, cy, hw, hh, z) => { const b = P.length; add(cx - hw, cy - hh, z); add(cx + hw, cy - hh, z); add(cx + hw, cy + hh, z); add(cx - hw, cy + hh, z); for (let i = 0; i < 4; i++) E.push([b + i, b + (i + 1) % 4]); return b; };
+    const h0 = poly(8, 60, -90), h1 = poly(8, 60, 45); for (let i = 0; i < 8; i++) E.push([h0 + i, h1 + i]);
+    const b0 = rect(0, 0, 40, 22, 45), b1 = rect(0, 0, 32, 17, -25); for (let i = 0; i < 4; i++) E.push([b0 + i, b1 + i]);
+    for (const sg of [-1, 1]) { const a = add(sg * 60, 0, -60), b = add(sg * 170, 0, -60); E.push([a, b]); for (let x = 170; x <= 330; x += 40) { const u = add(sg * x, -45, -60), v = add(sg * x, 45, -60); E.push([u, v]); } for (const y of [-45, 0, 45]) { const u = add(sg * 170, y, -60), v = add(sg * 330, y, -60); E.push([u, v]); } }
+    for (const x of [-60, 0, 60]) { const t0 = poly(6, 18, -100, x, -95), t1 = poly(6, 18, 20, x, -95); for (let i = 0; i < 6; i++) E.push([t0 + i, t1 + i]); const a = add(x, -60, -30), b = add(x, -78, -30); E.push([a, b]); }
+    const m0 = add(0, 60, -30), m1 = add(0, 150, -30); E.push([m0, m1]); poly(6, 14, -30, 0, 150); return { P, E }; })();
+  function drawStation() {
+    const tr = p => { const w = dkW(p[0], p[1], p[2]); return toCam(w[0], w[1], w[2]); }, C0 = toCam(DK.S[0], DK.S[1], DK.S[2]), dist = Math.round(Math.hypot(DK.S[0], DK.S[1], DK.S[2]));
+    const pc = STM.P.map(tr), segs = (list, col, lw, glw) => { glow(col, glw); ctx.lineWidth = lw; ctx.beginPath(); for (const [a, b] of list) { const A = a, B = b; if (A[2] > 20 && B[2] > 20) { const p = proj(A), q = proj(B); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); } } ctx.stroke(); ctx.shadowBlur = 0; };
+    segs(STM.E.map(([i, j]) => [pc[i], pc[j]]), '#bfeaff', 1.6, 8);
+    const th = time * .12, rp = []; for (let i = 0; i < 24; i++) rp.push(tr([Math.cos(i / 24 * TAU + th) * 150, Math.sin(i / 24 * TAU + th) * 150, -30])); const rl = []; for (let i = 0; i < 24; i++) rl.push([rp[i], rp[(i + 1) % 24]]); for (let i = 0; i < 8; i++) { const a = th + i / 8 * TAU; rl.push([tr([Math.cos(a) * 60, Math.sin(a) * 60, -30]), rp[i * 3 % 24 === 0 ? i * 3 : i * 3]]); } segs(rl, '#9fd4ff', 1.6, 8);
+    const blink = Math.sin(time * 4) > 0, bays = [[-40, -22], [40, -22], [40, 22], [-40, 22]]; for (const [x, y] of bays) { const c = tr([x, y, 48]); if (c[2] > 20) { const p = proj(c); glow(blink ? '#5dffa0' : '#ffb23d', 14); ctx.fillRect(p[0] - 3, p[1] - 3, 6, 6); } } { const c = tr([0, 150, -30]); if (c[2] > 20) { const p = proj(c); glow(blink ? '#ff4d5e' : '#552', 12); ctx.beginPath(); ctx.arc(p[0], p[1], 4, 0, TAU); ctx.fill(); } }
+    for (const [sg, col] of [[-1, '#ff4d5e'], [1, '#5dffa0']]) { const c = tr([sg * 330, 45, -60]); if (c[2] > 20) { const p = proj(c); glow(col, 12); ctx.beginPath(); ctx.arc(p[0], p[1], 3, 0, TAU); ctx.fill(); } }
+    if (DK.stage === 'approach') for (let k = 0; k < DK.rings.length; k++) { const cen = dkW(0, 0, DK.rings[k]), done = k < DK.ri, act = k === DK.ri, col = done ? '#5dffa0' : act ? '#ffd23d' : '#6f86b8', pts = []; for (let i = 0; i < 28; i++) { const a = i / 28 * TAU, w = [cen[0] + DK.X[0] * Math.cos(a) * 62, cen[1] + Math.sin(a) * 62, cen[2] + DK.X[2] * Math.cos(a) * 62]; pts.push(toCam(w[0], w[1], w[2])); }
+      const lst = []; for (let i = 0; i < 28; i++) lst.push([pts[i], pts[(i + 1) % 28]]); segs(lst, col, act ? 4 : 2, act ? 18 : 6); if (act) { const cc = toCam(cen[0], cen[1], cen[2]); if (cc[2] > 20) { const p = proj(cc); ctx.fillStyle = '#ffd23d'; ctx.font = '12px "Share Tech Mono", monospace'; ctx.textAlign = 'center'; ctx.fillText('RING ' + (k + 1) + '  ' + Math.round(Math.hypot(cen[0], cen[1], cen[2])), p[0], p[1] - 76); } } }
+    if (C0[2] > 20) { const p = proj(C0), on = p[0] > 30 && p[0] < W - 30 && p[1] > 30 && p[1] < H - 30; ctx.fillStyle = '#bfeaff'; ctx.font = '700 13px "Share Tech Mono", monospace'; ctx.textAlign = 'center'; if (on) ctx.fillText(DK.name + '  ' + dist, p[0], p[1] - 170 * clamp(1100 / C0[2], .12, 1.2) - 10); }
+    if (DK.stage === 'approach') { const t = DK.ri < DK.rings.length ? dkW(0, 0, DK.rings[DK.ri]) : dkW(0, 0, 48), c = toCam(t[0], t[1], t[2]), p = c[2] > 20 ? proj(c) : null; if (!p || p[0] < 30 || p[0] > W - 30 || p[1] < 30 || p[1] > H - 30) { const ang = Math.atan2(-c[1], c[0]), ex = W / 2 + Math.cos(ang) * (W * .4), ey = H / 2 + Math.sin(ang) * (H * .36); ctx.save(); ctx.shadowBlur = 0; glow('#ffd23d', 12); ctx.lineWidth = 4; ctx.beginPath(); ctx.moveTo(ex + Math.cos(ang + 2.4) * 18, ey + Math.sin(ang + 2.4) * 18); ctx.lineTo(ex + Math.cos(ang) * 14, ey + Math.sin(ang) * 14); ctx.lineTo(ex + Math.cos(ang - 2.4) * 18, ey + Math.sin(ang - 2.4) * 18); ctx.stroke(); ctx.shadowBlur = 0; ctx.fillStyle = '#ffd23d'; ctx.font = '12px "Share Tech Mono", monospace'; ctx.textAlign = 'center'; ctx.fillText((DK.ri < DK.rings.length ? 'RING ' + (DK.ri + 1) : 'BAY') + ' ' + Math.round(Math.hypot(t[0], t[1], t[2])), ex - Math.cos(ang) * 44, ey - Math.sin(ang) * 44 + 4); ctx.restore(); } }
+    ctx.shadowBlur = 0; }
+  function dockHud() {
+    if (!DK.on || DK.stage !== 'approach') return; const sp = Math.round(Math.hypot(vel[0], vel[1], vel[2])), T = DK.ri < DK.rings.length ? dkW(0, 0, DK.rings[DK.ri]) : dkW(0, 0, 48), d = Math.round(Math.hypot(T[0], T[1], T[2])), fast = DK.ri >= 2 && sp > 140;
+    ctx.fillStyle = 'rgba(4,16,40,.7)'; ctx.fillRect(W / 2 - 230, H * .27, 460, 54); ctx.strokeStyle = '#2a4a92'; ctx.lineWidth = 1.5; ctx.strokeRect(W / 2 - 230, H * .27, 460, 54); ctx.textAlign = 'center'; ctx.fillStyle = '#ffd23d'; ctx.font = '700 15px "Space Grotesk", sans-serif'; ctx.fillText('DOCKING  -  ' + DK.name, W / 2, H * .27 + 20);
+    ctx.fillStyle = fast ? '#ffb23d' : '#bfe'; ctx.font = '13px "Share Tech Mono", monospace'; ctx.fillText((DK.ri < DK.rings.length ? 'RING ' + (DK.ri + 1) + ' OF ' + DK.rings.length : 'FINAL APPROACH') + '    RANGE ' + d + '    SPEED ' + sp + (fast ? '   SLOW DOWN' : ''), W / 2, H * .27 + 42);
+  }
+  function hangarDraw() {
+    if (!DK.on || DK.stage === 'approach') return; const st = DK.stage, t = DK.t, cx = W / 2, cy = H * .44; ctx.save(); ctx.fillStyle = '#02060f'; ctx.fillRect(0, 0, W, H);
+    const rate = st === 'land' ? Math.max(0, 1 - t / 3.3) * 5.5 : st === 'depart' ? -Math.min(1, t / .9) * 7 : 0; DK.scroll += rate * .016; const frames = 10, sp = .9, len = frames * sp;
+    const hw = W * .36, hh = H * .3, F2 = 1.0, P = (x, y, z) => [cx + x / z * F2, cy + y / z * F2];
+    ctx.lineWidth = 2; for (let i = 0; i < frames; i++) { let z = ((i * sp - DK.scroll) % len + len) % len + .55; const a = Math.max(0, 1 - z / 9), c = P(-hw, -hh, z), d = P(hw, hh, z); glow('#5ff0ff', 8); ctx.globalAlpha = .25 + a * .75; ctx.strokeRect(c[0], c[1], d[0] - c[0], d[1] - c[1]); }
+    ctx.globalAlpha = .55; glow('#2a6fb0', 4); for (const [sx, sy] of [[-1, -1], [1, -1], [1, 1], [-1, 1]]) { const a = P(sx * hw, sy * hh, .55), b = P(sx * hw, sy * hh, 10.5); ctx.beginPath(); ctx.moveTo(a[0], a[1]); ctx.lineTo(b[0], b[1]); ctx.stroke(); }
+    ctx.globalAlpha = 1; ctx.shadowBlur = 0; const back = P(-hw, -hh, 10.5), bk2 = P(hw, hh, 10.5); ctx.fillStyle = '#04101f'; ctx.fillRect(back[0], back[1], bk2[0] - back[0], bk2[1] - back[1]); ctx.strokeStyle = '#5ff0ff'; ctx.strokeRect(back[0], back[1], bk2[0] - back[0], bk2[1] - back[1]); ctx.fillStyle = '#7fb0e0'; ctx.font = '700 13px "Space Grotesk", sans-serif'; ctx.textAlign = 'center'; ctx.fillText('BAY ' + (1 + J.i % 4), cx, back[1] + 16);
+    if (st === 'refuel') { const p = clamp((t - .8) / 5.4, 0, 1); // fuel hoses from the corners to the ship
+      for (let h = 0; h < 4; h++) { const sx = h % 2 ? 1 : -1, sy = h < 2 ? -1 : 1, x0 = cx + sx * W * .46, y0 = cy + sy * H * .4; glow('#5dffa0', 10); ctx.lineWidth = 6; ctx.globalAlpha = .55; ctx.beginPath(); ctx.moveTo(x0, y0); ctx.quadraticCurveTo(cx + sx * W * .2, cy + sy * H * .46, cx + sx * 26, cy + sy * 20 + 90); ctx.stroke(); ctx.globalAlpha = 1; if (p < 1) for (let k = 0; k < 4; k++) { const u = ((t * .9 + k / 4 + h * .13) % 1), qx = (1 - u) * (1 - u) * x0 + 2 * (1 - u) * u * (cx + sx * W * .2) + u * u * (cx + sx * 26), qy = (1 - u) * (1 - u) * y0 + 2 * (1 - u) * u * (cy + sy * H * .46) + u * u * (cy + sy * 20 + 90); ctx.fillStyle = '#fff'; ctx.beginPath(); ctx.arc(qx, qy, 4, 0, TAU); ctx.fill(); } }
+      ctx.shadowBlur = 0; const items = [['HULL', hull / 100, '#5dffa0'], ['SHIELD', energy / 100, '#5ff0ff'], ['FUEL', p, '#ffd23d'], ['GRENADES', grenades / 6, '#ff9a3d']]; const bw = 150, gap = 14, x0 = W * .13, y0 = H * .31;
+      items.forEach(([n, v, col], i) => { const x = x0 + (i % 2) * (bw + 24), y = y0 + (i >> 1) * (46 + gap); ctx.fillStyle = 'rgba(4,16,40,.75)'; ctx.fillRect(x - 6, y - 22, bw + 12, 46); ctx.fillStyle = col; ctx.font = '12px "Share Tech Mono", monospace'; ctx.textAlign = 'left'; ctx.fillText(n + '  ' + (n === 'GRENADES' ? grenades : Math.round(v * 100) + '%'), x, y - 6); ctx.strokeStyle = '#27508f'; ctx.strokeRect(x, y, bw, 12); ctx.fillRect(x + 2, y + 2, (bw - 4) * clamp(v, 0, 1), 8); });
+      if (DK.ready && Math.floor(time * 2.5) % 2) { glow('#5dffa0', 14); ctx.textAlign = 'center'; ctx.font = '700 26px "Space Grotesk", sans-serif'; ctx.fillText(touchMode ? 'TAP TO LAUNCH' : 'PRESS ENTER TO LAUNCH', cx, H * .31); ctx.shadowBlur = 0; } }
+    ctx.textAlign = 'center'; glow('#ffd23d', 10); ctx.font = '700 22px "Space Grotesk", sans-serif'; ctx.fillText(DK.name, cx, H * .1); ctx.shadowBlur = 0; ctx.fillStyle = '#bfe'; ctx.font = '14px "Share Tech Mono", monospace'; ctx.fillText(st === 'land' ? 'DOCKING...' : st === 'depart' ? 'LAUNCHING...' : DK.ready ? 'REFUEL COMPLETE' : 'REFUEL AND REPAIR IN PROGRESS', cx, H * .1 + 24);
+    if (st === 'depart') { ctx.fillStyle = `rgba(255,255,255,${clamp((t - 1.3) / 1.0, 0, 1)})`; ctx.fillRect(0, 0, W, H); } if (st === 'land' && t < .5) { ctx.fillStyle = `rgba(255,255,255,${1 - t / .5})`; ctx.fillRect(0, 0, W, H); } ctx.restore(); }
   const tilt = { on: false, has: false, b: 0, g: 0, b0: 0, g0: 0, cal: false };
   const voiceEl = document.getElementById('voice'), tiltMsg = document.getElementById('tiltMsg');
   const LEVER = { x: W * .945, y0: H * .2, y1: H * .74 };
@@ -292,7 +356,7 @@
     ebolts.length = 0; say('Grenade away. ' + grenades + ' left.', 2.5);
   }
   function press(id) { if (id === 'flip') { if (flipT <= 0) { flipT = .35; AU.whoosh(); if (TR.on) TR.flips++; } } else if (id === 'gren') grenade(); else if (id === 'tgt') cycleTarget(); else if (id === 'help') helpOpen = !helpOpen; else if (id === 'skiptr') finishTraining(); else if (id === 'tilt') toggleTilt(); else if (id === 'zero') { tilt.b0 = tilt.b; tilt.g0 = tilt.g; say('Tilt centre set.', 1.8, false); } else if (id === 'flipLR') { invLR.checked = !invLR.checked; say('Left and right flipped.', 1.8, false); } else if (id === 'flipUD') { invUD.checked = !invUD.checked; say('Up and down flipped.', 1.8, false); } }
-  function reset() { rocks.length = shots.length = sparks.length = jets.length = ebolts.length = sats.length = 0; satT = 12; flipT = 0; throttle = 0; yaw = pitch = 0; vel = [0, 0, 0]; pos = [0, 0, 0]; hull = 100; score = 0; wave = 0; over = false; grenades = 3; energy = 100; shieldLock = false; target = null; helpOpen = false; warned = {}; blasts.length = 0; held.clear(); resetJ(); TR.on = false; if (!TRAINED) startTraining(); else { startWave(); say('Onboard computer online. Mission: fly from Earth past the Moon and Mars, and on to Pluto. Press H for help.', 7, false); } }
+  function reset() { DK.on = false; DK.stage = ''; rocks.length = shots.length = sparks.length = jets.length = ebolts.length = sats.length = 0; satT = 12; flipT = 0; throttle = 0; yaw = pitch = 0; vel = [0, 0, 0]; pos = [0, 0, 0]; hull = 100; score = 0; wave = 0; over = false; grenades = 3; energy = 100; shieldLock = false; target = null; helpOpen = false; warned = {}; blasts.length = 0; held.clear(); resetJ(); TR.on = false; if (!TRAINED) startTraining(); else { startWave(); say('Onboard computer online. Mission: fly from Earth past the Moon and Mars, and on to Pluto. Press H for help.', 7, false); } }
 
   // --- 3D helpers. World: x right, y up, z forward at yaw 0.
   const cy = () => Math.cos(yaw), sy = () => Math.sin(yaw), cp = () => Math.cos(pitch), sp = () => Math.sin(pitch);
@@ -316,6 +380,7 @@
   });
   const btnAt = (x, y) => BTNS.find(b => (!b.show || b.show()) && Math.hypot(x - b.x, y - b.y) < b.r + 16); const upBtn = new Map();
   cv.addEventListener('pointerdown', e => {
+    if (DK.on && DK.stage === 'refuel' && DK.ready) { launchDock(); return; }
     try { cv.setPointerCapture(e.pointerId); } catch (x) {}
     if (helpOpen) { helpOpen = false; return; }
     if (e.pointerType === 'touch') { // iPad / phone
@@ -353,7 +418,7 @@
     const KMAP = { ArrowUp: 'up', KeyW: 'up', ArrowDown: 'down', KeyS: 'down', ArrowLeft: 'yl', KeyA: 'yl', ArrowRight: 'yr', KeyD: 'yr', KeyQ: 'pu', KeyE: 'pd', KeyF: 'face' };
   addEventListener('keydown', e => { if (e.target && e.target.matches && e.target.matches('input[type=text],textarea')) e.stopImmediatePropagation(); }, true);
   addEventListener('keydown', e => { if (e.repeat) return; if (e.code === 'KeyR') RAD.power(); else if (e.code === 'Comma') RAD.tune(-1); else if (e.code === 'Period') RAD.tune(1); else if (e.code === 'KeyN') RAD.skip(); });
-  addEventListener('keydown', e => { if (e.key === 'Shift') keys.shift = true; if (e.code === 'KeyC' && !e.repeat) TX.end(); if (e.code === 'KeyV' && !e.repeat) toggleView(); if (e.code === 'KeyK' && !e.repeat && TR.on) finishTraining(); if (e.code === 'KeyX') press('flip'); if (e.code === 'KeyB' && !e.repeat) press('gren'); if (e.code === 'KeyT' && !e.repeat) press('tgt'); if (e.code === 'KeyH' && !e.repeat) press('help'); if (e.code === 'Escape') helpOpen = false; if (e.code === 'Space') { keys.space = true; e.preventDefault(); } if (KMAP[e.code]) { keys[KMAP[e.code]] = true; e.preventDefault(); } });
+  addEventListener('keydown', e => { if (DK.on && DK.stage === 'refuel' && DK.ready && (e.code === 'Enter' || e.code === 'Space' || e.code === 'KeyL') && !e.repeat) { e.preventDefault(); launchDock(); return; } if (e.key === 'Shift') keys.shift = true; if (e.code === 'KeyC' && !e.repeat) TX.end(); if (e.code === 'KeyV' && !e.repeat) toggleView(); if (e.code === 'KeyK' && !e.repeat && TR.on) finishTraining(); if (e.code === 'KeyX') press('flip'); if (e.code === 'KeyB' && !e.repeat) press('gren'); if (e.code === 'KeyT' && !e.repeat) press('tgt'); if (e.code === 'KeyH' && !e.repeat) press('help'); if (e.code === 'Escape') helpOpen = false; if (e.code === 'Space') { keys.space = true; e.preventDefault(); } if (KMAP[e.code]) { keys[KMAP[e.code]] = true; e.preventDefault(); } });
   addEventListener('keyup', e => { if (e.key === 'Shift') keys.shift = false; if (e.code === 'Space') keys.space = false; if (KMAP[e.code]) keys[KMAP[e.code]] = false; });
   addEventListener('blur', () => { keys.shift = keys.up = keys.down = keys.space = keys.yl = keys.yr = keys.pu = keys.pd = keys.face = false; mouse.down = mouse.rdown = false; });
 
@@ -451,7 +516,7 @@
     if (!warned.sat) { warned.sat = 1; say('Friendly satellite on your scope. Do not fire on it, and keep clear.', 5, true); }
   }
   function satTick(dt) {
-    if (J.phase !== 'train') { satT -= dt; if (satT <= 0) { satT = J.phase === 'transit' ? rnd(14, 22) : rnd(22, 34); if (sats.length < 2) spawnSat(); } }
+    if (J.phase !== 'train' && J.phase !== 'dock') { satT -= dt; if (satT <= 0) { satT = J.phase === 'transit' ? rnd(14, 22) : rnd(22, 34); if (sats.length < 2) spawnSat(); } }
     for (let i = sats.length - 1; i >= 0; i--) { const s = sats[i]; s.x += s.vx * dt; s.y += s.vy * dt; s.z += s.vz * dt; s.a += s.spin * dt; s.age += dt; s.cd = Math.max(0, s.cd - dt); const d = Math.hypot(s.x, s.y, s.z);
       if (d < 64 && s.cd <= 0) { s.cd = 2.5; damage(16); boom(s.x * .3, s.y * .3, s.z * .3, 24, '#bfe'); say('Collision with a satellite!', 2.5); shake = .5; }
       if (d > 3200 || s.age > 90) sats.splice(i, 1); }
@@ -493,10 +558,11 @@
   }
   function journey(dt) {
     if (J.phase === 'train') { trainTick(dt); return; }
+    if (J.phase === 'dock') { dockTick(dt); return; }
     J.warp = Math.max(0, J.warp - dt * .6); if (J.flashW > 0) J.flashW = Math.max(0, J.flashW - dt * 1.2);
     for (const L of LM) { if (L.dest) L.r = .02 + .24 * Math.pow(J.t / J.dur, 1.6); else if (L.orig) L.r = Math.max(.02, .2 * (1 - J.t / J.dur * 1.4)); }
     if (J.phase === 'fight') {
-      TX.tick(dt); if (!jets.length) { if (J.waveLive) { J.waveLive = false; J.cleared++; } if (!J.done && J.cleared >= J.need && !J.job) beginTransit(); else startWave(); }
+      TX.tick(dt); if (!jets.length) { if (J.waveLive) { J.waveLive = false; J.cleared++; } if (!J.done && J.cleared >= J.need && !J.job) { if (ROUTE[J.i].station) beginDock(); else beginTransit(); } else startWave(); }
       return;
     }
     TX.tick(dt); J.t += dt; const R = ROUTE[J.i], N = ROUTE[J.i + 1], rem = J.dur - J.t, once = (k, fn) => { if (!J.fired[k]) { J.fired[k] = 1; fn(); } };
@@ -549,6 +615,7 @@
     for (const e of jets) { e.x -= vel[0] * dt; e.y -= vel[1] * dt; e.z -= vel[2] * dt; }
     for (const e of sats) { e.x -= vel[0] * dt; e.y -= vel[1] * dt; e.z -= vel[2] * dt; }
     for (const b of ebolts) { b.x -= vel[0] * dt; b.y -= vel[1] * dt; b.z -= vel[2] * dt; }
+    if (DK.on) { DK.S[0] -= vel[0] * dt; DK.S[1] -= vel[1] * dt; DK.S[2] -= vel[2] * dt; }
     for (const b of shots) { b.x -= vel[0] * dt; b.y -= vel[1] * dt; b.z -= vel[2] * dt; }
     // guns
     fireT -= dt; let lock = null;
@@ -556,7 +623,7 @@
       for (const r of rocks) { const t = rayHit(d, r); if (t !== null && t < bt) { bt = t; lock = r; } }
       for (const e of jets) { const dist = Math.hypot(e.x, e.y, e.z), lt = dist / 2100, pr = { x: e.x + e.vx * lt, y: e.y + e.vy * lt, z: e.z + e.vz * lt, r: 34, jet: true }; const t = rayHit(d, pr); if (t !== null && t < bt) { bt = t; lock = pr; } } }
     cv._lock = lock;
-    if (mouse.in && fireT <= 0 && !shieldOn && (mouse.down || keys.shift || isHeld('fire') || (autoEl.checked && lock && Math.hypot(lock.x, lock.y, lock.z) < 1100))) fire();
+    if (mouse.in && fireT <= 0 && !shieldOn && !(DK.on && DK.stage !== 'approach') && (mouse.down || keys.shift || isHeld('fire') || (autoEl.checked && lock && Math.hypot(lock.x, lock.y, lock.z) < 1100))) fire();
     // shots
     for (let i = shots.length - 1; i >= 0; i--) {
       const s = shots[i]; s.life -= dt; const nx = s.x + s.vx * dt, ny = s.y + s.vy * dt, nz = s.z + s.vz * dt; let gone = s.life <= 0;
@@ -607,7 +674,7 @@
     if (!shieldOn && rockCallT <= 0) for (const r of rocks) if (Math.hypot(r.x, r.y, r.z) < 330) { say('Rock close. Raise shields or throw a grenade.', 3.5); rockCallT = 14; break; }
     for (const bl of blasts) bl.t -= dt; blasts = blasts.filter(bl => bl.t > 0);
     const inT = J.phase === 'transit', belt = inT ? ROUTE[J.i].belt : 0;
-    if (J.phase !== 'train') rockT -= dt; if (rockT <= 0) { const cap = inT ? Math.round(3 + 10 * belt) : Math.min(4 + wave, 9); if (rocks.length < cap) spawn(false); rockT = inT ? Math.max(.8, 4.5 - 3.5 * belt) : 7; }
+    if (J.phase !== 'train' && J.phase !== 'dock') rockT -= dt; if (rockT <= 0) { const cap = inT ? Math.round(3 + 10 * belt) : Math.min(4 + wave, 9); if (rocks.length < cap) spawn(false); rockT = inT ? Math.max(.8, 4.5 - 3.5 * belt) : 7; }
     journey(dt);
     shake = Math.max(0, shake - dt); flash = Math.max(0, flash - dt * 1.5); hitT = Math.max(0, hitT - dt);
   }
@@ -738,7 +805,7 @@
     // rocks, far to near
     const list = rocks.map(r => [Math.hypot(r.x, r.y, r.z), r]).sort((a, b) => b[0] - a[0]); for (const [, r] of list) drawRock(r);
     for (const e of jets) drawJet(e);
-    for (const sa of sats) drawSat(sa);
+    for (const sa of sats) drawSat(sa); if (DK.on && DK.stage === 'approach') drawStation();
     if (target) { const dist = Math.hypot(target.x, target.y, target.z), lt = dist / 2100, c = toCam(target.x, target.y, target.z), cl = toCam(target.x + target.vx * lt, target.y + target.vy * lt, target.z + target.vz * lt);
       if (c[2] > 20) { const p = proj(c), q = proj(cl); glow('#ffe066', 12); ctx.lineWidth = 2.5; ctx.beginPath(); ctx.moveTo(p[0], p[1] - 46); ctx.lineTo(p[0] + 46, p[1]); ctx.lineTo(p[0], p[1] + 46); ctx.lineTo(p[0] - 46, p[1]); ctx.closePath(); ctx.stroke();
         glow('#5ff0ff', 10); ctx.beginPath(); ctx.arc(q[0], q[1], 11, 0, TAU); ctx.stroke(); ctx.setLineDash([3, 5]); ctx.beginPath(); ctx.moveTo(p[0], p[1]); ctx.lineTo(q[0], q[1]); ctx.stroke(); ctx.setLineDash([]); } }
@@ -767,7 +834,7 @@
       ctx.strokeStyle = `rgba(120,255,190,${.25 + (shieldHit > 0 ? .5 : 0)})`; ctx.lineWidth = 2; for (let i = -3; i <= 3; i++) { ctx.beginPath(); ctx.arc(W / 2, H / 2, H * (.62 + .03 * Math.abs(i)), 0, TAU); ctx.stroke(); } }
     // red hit wash
     if (flash > 0) { ctx.fillStyle = `rgba(255,60,70,${flash * .35})`; ctx.fillRect(0, 0, W, H); }
-    if (viewMode === 'chase') chaseShip(); else cockpit(); radar(); reticle(); hud(); compass(); navHud(); if (TR.on) trainHud(); warpFx(); txDraw(); touchUI(); computer();
+    hangarDraw(); if (viewMode === 'chase') chaseShip(); else cockpit(); radar(); reticle(); hud(); compass(); navHud(); dockHud(); if (TR.on) trainHud(); warpFx(); txDraw(); touchUI(); computer();
     if (over) { ctx.fillStyle = 'rgba(0,0,0,.6)'; ctx.fillRect(0, 0, W, H); glow('#ff4d5e', 20); ctx.textAlign = 'center'; ctx.font = '700 54px "Space Grotesk", sans-serif'; ctx.fillText('HULL BREACH', W / 2, H / 2 - 6); glow('#d6e6ff', 6); ctx.font = '22px "Share Tech Mono", monospace'; ctx.fillText('SCORE ' + score + '   -   CLICK TO FLY AGAIN', W / 2, H / 2 + 40); }
   }
   function toggleView() { viewMode = viewMode === 'cockpit' ? 'chase' : 'cockpit'; $('viewBtn').textContent = 'View: ' + viewMode; say(viewMode === 'chase' ? 'Chase view. Your ship banks as you turn.' : 'Cockpit view.', 2, false); }
@@ -882,6 +949,7 @@
     ['SHIELD', 'Hold Space, right-click or SHIELD. It soaks hits instead of your hull, but drains energy and your guns stop while it is up. If it empties, it needs time to recharge.'],
     ['FLYING', 'Trackpad edge, the joystick or tilt turns the ship. On the joystick, push it to turn and push it further to speed up; let go and the ship brakes. Up arrow thrusts on a laptop. X or 180 spins you around.'],
     ['ARROWS', 'Arrows at the screen edge point to something you cannot see, and they are labelled with its distance. PINK = hunter jet (it attacks), ORANGE = runner jet (chase it), RED = a rock that is close. Turn toward the arrow and it comes into view. INCOMING FIRE means a bolt is about to hit you.'],
+    ['REFUEL STATIONS', 'After you clear the last wave at the Moon, Saturn, Neptune and Venus, a refuel station calls you in. Fly through the four gold rings (the arrow at the edge of the screen points the way), then slow down. The tractor beam pulls you into the bay, where your hull, shield and grenades are all refilled for free. Press Enter or tap to launch.'],
     ['LANDMARKS', 'The planets, sun, moon and station are far away and never get closer. They just swing across the view when you turn, so use them (and the heading tape at the top) to tell which way you are facing. The faint grid can be switched off under the screen.']];
   function computer() { // onboard computer: short call-outs from the ship, and a help screen you can open any time
     ctx.shadowBlur = 0; ctx.textAlign = 'center';
@@ -1160,7 +1228,7 @@
       rec.onresult = ev => { const t = ev.results[0][0].transcript; aria(t); }; rec.onerror = ev => { if (ev.error === 'not-allowed') alog('sh', 'Microphone blocked. Allow it in the browser address bar to talk to ARIA.'); };
       rec.onend = () => { live = false; mic.classList.remove('live'); mic.textContent = 'MIC'; }; try { rec.start(); } catch (x) {} }); } }
   RAD.init();
-  window.G = Object.assign(window.G || {}, { RAD, aria, AU, advise, J, ROUTE, beginTransit, arrive, addJet, jets, rocks, DR, buildLM, TX, tilt, TR, TSTEPS, startTraining, finishTraining, sats, spawnSat, getPos: () => pos, getGren: () => grenades, shots, getVel: () => vel, fire, press, getYaw: () => yaw, setYaw: v => { yaw = v; }, toggleView });
+  window.G = Object.assign(window.G || {}, { DK, beginDock, dockTick, RAD, aria, AU, advise, J, ROUTE, beginTransit, arrive, addJet, jets, rocks, DR, buildLM, TX, tilt, TR, TSTEPS, startTraining, finishTraining, sats, spawnSat, getPos: () => pos, getGren: () => grenades, shots, getVel: () => vel, fire, press, getYaw: () => yaw, setYaw: v => { yaw = v; }, toggleView });
   let last = performance.now();
   function loop(t) { if (arrowShown && !warned.arrows && time > 4) { warned.arrows = 1; say('Arrows at the screen edge point to things you cannot see. Turn toward them.', 6); } const dt = Math.min(.05, (t - last) / 1000); last = t; update(dt); draw(); AU.tick(dt); panel(dt); viz(); requestAnimationFrame(loop); }
   reset(); requestAnimationFrame(loop);
