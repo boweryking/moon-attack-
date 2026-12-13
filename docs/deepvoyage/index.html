@@ -12,6 +12,7 @@
   canvas { width:min(100vw, calc(100vh * 16 / 9)); width:min(100vw, calc(100dvh * 16 / 9)); aspect-ratio:16/9; display:block; background:#02030a; touch-action:none; }
   #btns { position:fixed; top:max(8px, env(safe-area-inset-top)); right:max(10px, env(safe-area-inset-right)); display:flex; gap:8px; z-index:5; }
   #btns button, #back { font:700 13px "Courier New", monospace; color:#fff; background:rgba(5,10,25,.55); border:2px solid #7ad9ff; border-radius:999px; padding:8px 13px; opacity:.7; text-decoration:none; }
+  #btns button#bAria { border-color:#6bff9a; color:#cfffe0; opacity:1; } #btns button#bAria.live { background:#6bff9a; color:#021; }
   #btns button.off { border-color:#667; color:#889; text-decoration:line-through; }
   #back { position:fixed; top:max(8px, env(safe-area-inset-top)); left:max(10px, env(safe-area-inset-left)); z-index:5; color:#9fe; }
   :root { --u: clamp(46px, 14.5dvh, 100px); }
@@ -29,7 +30,7 @@
 <body>
 <canvas id="c" width="1280" height="720"></canvas>
 <a id="back" href="../arcade/">&lt; ARCADE</a>
-<div id="btns"><button id="bVoice">VOICE</button><button id="bMusic">MUSIC</button><button id="bSfx">SOUND</button></div>
+<div id="btns"><button id="bAria">TALK TO ARIA</button><button id="bVoice">VOICE</button><button id="bMusic">MUSIC</button><button id="bSfx">SOUND</button></div>
 <div id="pads"><button id="pL" class="pad">&#9664;</button><button id="pR" class="pad">&#9654;</button><button id="pB" class="pad">BOARD</button><button id="pA" class="pad">THRUST</button></div>
 <div id="rot">Turn your phone sideways to travel.</div>
 <script>
@@ -66,11 +67,11 @@ const VO = { intro: 'Welcome aboard, Captain. Take a deep breath. We have a long
   class_c: 'This is a carbon-rich asteroid. Look for water ice. It will refill our fuel.', class_s: 'This is a stony asteroid, rich in iron and nickel. Good for upgrades.', class_m: 'A metal asteroid. Nickel and platinum, and sometimes a warp crystal.', fuel_low: 'Fuel is running low. Try mining some water ice to refill the tanks.',
   warp_ready: 'We have enough crystals. The warp drive is ready whenever you are.', warp_need: 'We need five warp crystals to reach the next system. Keep mining. There is no hurry.', warp: 'Warp drive engaged. Hold on.', newsys: 'We have arrived in a new star system. Take a moment, and look around.',
   crystal: 'A warp crystal. This is exactly what we need.', ice: 'Water ice. Perfect for fuel.', upgrade: 'Upgrade complete. The ship feels stronger.', tip_next: 'Choose your next asteroid from the map. Some are richer than others.', quiet1: 'Notice how still it is out here. Just you, and the whole universe.', quiet2: 'Every point of light you see is a sun, and many of them have planets of their own.' };
-let voiceOn = true, musicOn = true, sfxOn = true, started = false, voiceEl = null, subtitle = '', subT = 0, lastSaid = {}, vq = [];
+let aria = null, ariaMode = 'listening', ariaCtx = '', voiceOn = true, musicOn = true, sfxOn = true, started = false, voiceEl = null, subtitle = '', subT = 0, lastSaid = {}, vq = [];
 try { const v = JSON.parse(localStorage.getItem('dv_snd') || '{}'); if (v.v === false) voiceOn = false; if (v.m === false) musicOn = false; if (v.s === false) sfxOn = false; } catch (e) {}
 function say(key, force) { const now = performance.now(); if (lastSaid[key] && now - lastSaid[key] < (force ? 3000 : 90000)) return; lastSaid[key] = now; if (voiceEl && !voiceEl.ended && !voiceEl.paused && !force) { if (vq.length < 2) vq.push(key); return; }
   playVO(key); }
-function playVO(key) { subtitle = VO[key] || ''; subT = 3 + subtitle.length * .075; if (voiceEl) try { voiceEl.pause(); } catch (e) {} voiceEl = null; if (!voiceOn || !started) return; const a = new Audio('audio/vo_' + key + '.mp3'); a.volume = .95; a.onended = () => { if (vq.length) playVO(vq.shift()); }; a.play().catch(() => {}); voiceEl = a; }
+function playVO(key) { subtitle = VO[key] || ''; subT = 3 + subtitle.length * .075; if (voiceEl) try { voiceEl.pause(); } catch (e) {} voiceEl = null; if (!voiceOn || !started || aria) return; const a = new Audio('audio/vo_' + key + '.mp3'); a.volume = .95; a.onended = () => { if (vq.length) playVO(vq.shift()); }; a.play().catch(() => {}); voiceEl = a; }
 function voTick() { if (voiceEl && voiceEl.ended && vq.length) playVO(vq.shift()); }
 
 // ---------- Sound ----------
@@ -87,7 +88,7 @@ function noise(dur, vol = .15, f0 = 1200, f1 = 200) { const a = audio(); if (!a 
 const SF = { click: () => tone(900, .05, 'triangle', .06), ping: () => { tone(1320, .5, 'sine', .08); tone(1760, .7, 'sine', .04); }, land: () => { noise(.5, .25, 500, 60); tone(70, .3, 'sine', .15, -30); }, crash: () => { noise(.9, .4, 1500, 70); tone(90, .6, 'sawtooth', .12, -50); }, ding: () => { tone(1568, .12, 'sine', .08); setTimeout(() => tone(2093, .3, 'sine', .08), 90); }, collect: () => tone(880 + Math.random() * 200, .08, 'triangle', .05), warp: () => { noise(2.6, .25, 200, 6000); tone(80, 2.6, 'sawtooth', .08, 900); }, buy: () => [660, 880, 1175].forEach((f, i) => setTimeout(() => tone(f, .12, 'sine', .08), i * 80)) };
 function loadSong(n) { if (!songs[n]) { const a = new Audio('../audio/music/' + n + '.mp3'); a.loop = true; a.volume = 0; a.preload = 'auto'; songs[n] = a; } return songs[n]; }
 function musicTick(dt) { const want = !musicOn || !started ? null : ['descent', 'ascent'].includes(state) ? 'deep_space_cruise' : 'deep_space_quiet';
-  for (const n of ['deep_space_quiet', 'deep_space_cruise']) { const a = songs[n]; if (!a) { if (want === n) loadSong(n); continue; } const tgt = want === n ? (voiceEl && !voiceEl.ended && !voiceEl.paused ? .13 : .3) : 0; a.volume = clamp(a.volume + clamp(tgt - a.volume, -dt * .25, dt * .25), 0, 1); if (tgt > 0 && a.paused) a.play().catch(() => {}); if (tgt === 0 && a.volume < .01 && !a.paused) a.pause(); } }
+  for (const n of ['deep_space_quiet', 'deep_space_cruise']) { const a = songs[n]; if (!a) { if (want === n) loadSong(n); continue; } const tgt = want === n ? (aria ? .1 : voiceEl && !voiceEl.ended && !voiceEl.paused ? .13 : .3) : 0; a.volume = clamp(a.volume + clamp(tgt - a.volume, -dt * .25, dt * .25), 0, 1); if (tgt > 0 && a.paused) a.play().catch(() => {}); if (tgt === 0 && a.volume < .01 && !a.paused) a.pause(); } }
 function setSound() { try { localStorage.setItem('dv_snd', JSON.stringify({ v: voiceOn, m: musicOn, s: sfxOn })); } catch (e) {} for (const [id, on] of [['bVoice', voiceOn], ['bMusic', musicOn], ['bSfx', sfxOn]]) document.getElementById(id).classList.toggle('off', !on); if (sfxBus) sfxBus.gain.value = sfxOn ? 1 : 0; if (!voiceOn && voiceEl) { try { voiceEl.pause(); } catch (e) {} } }
 document.getElementById('bVoice').onclick = e => { e.target.blur(); voiceOn = !voiceOn; setSound(); }; document.getElementById('bMusic').onclick = e => { e.target.blur(); musicOn = !musicOn; setSound(); }; document.getElementById('bSfx').onclick = e => { e.target.blur(); sfxOn = !sfxOn; setSound(); };
 
@@ -121,8 +122,10 @@ hold_('pL', () => { pL = true; }, () => { pL = false; }); hold_('pR', () => { pR
 function begin() { audio(); if (!started) { started = true; setSound(); const el = document.documentElement; if (!document.fullscreenElement) { try { const r = (el.requestFullscreen || el.webkitRequestFullscreen || (() => {})).call(el); if (r && r.catch) r.catch(() => {}); } catch (e) {} } } }
 const L = () => keys.ArrowLeft || keys.KeyA || pL, R = () => keys.ArrowRight || keys.KeyD || pR, UP = () => keys.ArrowUp || keys.KeyW || keys.Space || act, DRILL = () => keys.Space || keys.KeyE || act;
 function keyPress(c) {
+  if (c === 'KeyT') { ariaToggle(); return; }
   if (state === 'title') { if (c === 'Enter' || c === 'Space' || c === 'KeyN') { newGame(); } else if (c === 'KeyC' && hasSave()) { if (loadGame()) goMap(false); } return; }
   if (state === 'map') { if (/^Digit[1-4]$/.test(c)) travel(+c.slice(5) - 1); if (c === 'KeyW') tryWarp(); if (c === 'KeyU') buy('cargo'); if (c === 'KeyI') buy('drill'); if (c === 'KeyO') buy('tank'); if (c === 'KeyR') buy('repair'); return; }
+  if (state === 'descent' && c === 'KeyM') { ground.manual = !ground.manual; toastMsg(ground.manual ? 'Manual landing. Use UP to thrust.' : 'Auto-landing engaged.'); return; }
   if (state === 'cruise') { return; }
   if (state === 'surface') { if ((c === 'Enter' || c === 'KeyB') && ground.mode === 'surface') board(); return; }
 }
@@ -160,15 +163,18 @@ function update(dt) {
   time += dt; mapT += dt; if (toastT > 0) toastT -= dt; if (subT > 0) subT -= dt; if (flashT > 0) flashT -= dt; if (fade > 0 && fadeTo === 0) fade = Math.max(0, fade - dt * .8); voTick(); bgT += dt; if (bgT > 14) { bgT = 0; bgI++; }
   hover = -1; if (state === 'map') for (let i = 0; i < 4; i++) { const x = cardX(i); if (mouse.x >= x && mouse.x <= x + 270 && mouse.y >= 205 && mouse.y <= 505) hover = i; }
   if (state === 'cruise') cruiseTick(dt); else if (state === 'descent' || state === 'ascent' || state === 'surface') groundTick(dt); else if (state === 'warp') { warpT += dt; if (warpT > 6.5) { G.sys++; G.systemsDone++; newAsteroids(); G.hull = Math.min(100, G.hull + 10); bgI = 0; goMap(false); fade = 1; fadeTo = 0; flashT = 1; say('newsys', true); } }
-  if (AC && thrustG) { const th = (state === 'descent' || state === 'ascent') && UP() && ground && ground.L.lf > 0; thrustG.gain.setTargetAtTime(th ? .22 : 0, AC.currentTime, .05); thrustF.frequency.setTargetAtTime(th ? 900 : 400, AC.currentTime, .1); humG.gain.setTargetAtTime(state === 'cruise' ? .035 : state === 'warp' ? .05 : .01, AC.currentTime, .5);
+  if (AC && thrustG) { const th = (state === 'descent' || state === 'ascent') && ground && ground.L.lf > 0 && (UP() || (state === 'descent' && !ground.manual && ground.L.vy > 12)); thrustG.gain.setTargetAtTime(th ? .22 : 0, AC.currentTime, .05); thrustF.frequency.setTargetAtTime(th ? 900 : 400, AC.currentTime, .1); humG.gain.setTargetAtTime(state === 'cruise' ? .035 : state === 'warp' ? .05 : .01, AC.currentTime, .5);
     drillG.gain.setTargetAtTime(state === 'surface' && ground.rover && ground.rover.drilling ? .09 : 0, AC.currentTime, .05); }
-  musicTick(dt);
+  musicTick(dt); if (aria) ariaSync();
 }
 function cruiseTick(dt) { const c = cruise; c.t += dt * (c.skip || keys.Space ? 6 : 1); if (c.t > c.dur * .45 && !c.said.q) { c.said.q = 1; if (Math.random() < .8) say(pick(['quiet1', 'quiet2'])); } if (c.t > c.dur - 9 && !c.said.a) { c.said.a = 1; say('approach'); } if (c.t >= c.dur) { cruise = null; fade = 1; fadeTo = 0; startDescent(); } }
 function groundTick(dt) {
   const g = ground, L = g.L; g.t = (g.t || 0) + dt;
-  if (g.mode === 'descent' || g.mode === 'ascent') { const G0 = 18 + 40 * cur.g; let ax = 0, ay = G0;
-    if (L.lf > 0) { if (UP()) { ay -= 125; L.lf -= 1.3 * dt; } if (L.takeoff && !L.up) { /* wait for first thrust */ } if (L_() ) { ax -= 70; L.lf -= .5 * dt; } if (R_()) { ax += 70; L.lf -= .5 * dt; } }
+  if (g.mode === 'descent' || g.mode === 'ascent') { const G0 = 18 + 40 * cur.g; let ax = 0, ay = G0, uU = UP(), uL = L_(), uR = R_();
+    if (g.mode === 'descent' && !g.manual) { if (g.padI == null) { g.padI = 0; g.pads.forEach((q, i) => { if (Math.abs(q - L.x) < Math.abs(g.pads[g.padI] - L.x)) g.padI = i; }); g.off = 0; }
+      if (L_()) g.off -= 60 * dt; if (R_()) g.off += 60 * dt; g.off = clamp(g.off, -50, 50); const tx = g.pads[g.padI] + g.off, alt = GH(L.x) - (L.y + 18), tgt = clamp(alt * .4, 9, 24), dv = clamp((tx - L.x) * .5, -34, 34) * (alt < 60 ? .3 : 1);
+      uU = L.vy > tgt; uL = L.vx > dv + 5; uR = L.vx < dv - 5; }
+    if (L.lf > 0) { if (uU) { ay -= 125; L.lf -= 1.3 * dt; } if (uL) { ax -= 70; L.lf -= .5 * dt; } if (uR) { ax += 70; L.lf -= .5 * dt; } }
     if (L.takeoff && L.y >= GH(L.x) - 19 && !UP()) { L.vy = 0; ay = 0; L.vx = 0; }
     L.vx += ax * dt; L.vy += ay * dt; L.vx *= Math.pow(.85, dt); L.x = clamp(L.x + L.vx * dt, 60, TW - 60); L.y += L.vy * dt;
     const foot = L.y + 18, gy = GH(L.x);
@@ -267,11 +273,51 @@ function drawWarp() { const t = warpT, p = clamp(t / 6.5, 0, 1); ctx.fillStyle =
   const g = ctx.createRadialGradient(cx, cy, 0, cx, cy, 300); g.addColorStop(0, `rgba(160,220,255,${.15 + p * .6})`); g.addColorStop(1, 'rgba(0,0,0,0)'); ctx.fillStyle = g; ctx.fillRect(0, 0, W, H); if (t > 5.4) { ctx.fillStyle = `rgba(255,255,255,${(t - 5.4) / 1.1})`; ctx.fillRect(0, 0, W, H); } T('WARP DRIVE ENGAGED', W / 2, 120, 28, '#fff', 'center', '#7ad9ff'); }
 function draw() { BTN.length = 0; ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.lineCap = 'round';
   if (state === 'title') drawTitle(); else if (state === 'map') drawMap(); else if (state === 'cruise' && cruise) drawCruise(); else if (state === 'warp') drawWarp(); else if (ground && (state === 'descent' || state === 'ascent' || state === 'surface')) drawGround();
-  if (state === 'title') { /* buttons already added */ }
+  if (state === 'descent' && ground) { T(ground.manual ? 'MANUAL LANDING  -  UP thrust,  M for auto' : 'AUTO-LANDING  -  hands off,  \u25C0 \u25B6 to nudge,  M for manual', W / 2, H - 28, 15, ground.manual ? '#ffd23d' : '#6bff9a'); }
   if (subT > 0 && subtitle) { ctx.globalAlpha = clamp(subT * 2, 0, 1); ctx.fillStyle = 'rgba(2,6,16,.72)'; ctx.font = (state === 'map' ? 15 : 17) + 'px "Courier New", monospace'; const w = Math.min(W - 160, ctx.measureText(subtitle).width + 50); const lines = []; let line = ''; for (const wd of subtitle.split(' ')) { const tt = line ? line + ' ' + wd : wd; if (ctx.measureText(tt).width > W - 220 && line) { lines.push(line); line = wd; } else line = tt; } lines.push(line); const lh = state === 'map' ? 20 : 24, hh = lines.length * lh + 16; const yb = state === 'cruise' ? 56 : state === 'map' ? 636 : 226; ctx.fillStyle = 'rgba(2,6,16,.72)'; rr(W / 2 - Math.max(w, 420) / 2 - 20, yb, Math.max(w, 420) + 40, hh, 12); ctx.fill(); ctx.fillStyle = '#e8f1ff'; ctx.textAlign = 'center'; lines.forEach((l, i) => ctx.fillText(l, W / 2, yb + 24 + i * lh)); ctx.globalAlpha = 1; }
   if (toastT > 0) { ctx.globalAlpha = clamp(toastT, 0, 1); ctx.fillStyle = 'rgba(30,20,0,.8)'; ctx.font = '16px "Courier New", monospace'; const w = ctx.measureText(toast).width + 40; rr(W / 2 - w / 2, 28, w, 38, 10); ctx.fill(); ctx.fillStyle = '#ffe9a8'; ctx.textAlign = 'center'; ctx.fillText(toast, W / 2, 53); ctx.globalAlpha = 1; }
   if (flashT > 0) { ctx.fillStyle = `rgba(255,255,255,${flashT * .6})`; ctx.fillRect(0, 0, W, H); } if (fade > 0) { ctx.fillStyle = `rgba(0,0,0,${fade})`; ctx.fillRect(0, 0, W, H); }
   document.getElementById('pads').classList.toggle('on', state === 'descent' || state === 'ascent' || state === 'surface'); const act_ = document.getElementById('pA'); act_.textContent = state === 'surface' ? 'DRILL' : 'THRUST'; document.getElementById('pB').style.display = state === 'surface' ? 'block' : 'none'; }
+// ---------- ARIA: ElevenLabs voice agent as ship computer ----------
+const ARIA_ID = 'agent_9901m9r36q9senkbxrz8632k8a9y'; let ariaBusy = false;
+const ariaBtn = document.getElementById('bAria');
+function ariaLabel() { ariaBtn.textContent = ariaBusy ? 'CONNECTING...' : !aria ? 'TALK TO ARIA' : ariaMode === 'speaking' ? 'ARIA SPEAKING' : 'ARIA LISTENING'; ariaBtn.classList.toggle('live', !!aria); }
+const nz = v => String(v == null ? '' : v).toLowerCase().trim();
+function statusObj() { const o = { screen: state, system: SYSTEMS[G.sys % 4].n, fuel: Math.round(G.fuel) + '/' + fuelMax(), hull: Math.round(G.hull) + '%', stored: G.store, warp_crystals: G.store.crystal + '/5', upgrades: G.ups };
+  if (state === 'map') o.destinations = asts.map((a, i) => ({ n: i + 1, name: a.name, class: a.cls, km_wide: a.size, gravity: a.g, million_km: a.dist, fuel_cost: fuelCost(a), richness: Math.ceil(a.left * a.rich / 2) + '/5' }));
+  if (cur && state !== 'map') o.current_target = { name: cur.name, class: cur.cls };
+  if (hold && state !== 'map') { o.cargo_in_hold = hold; o.cargo_capacity = cap(); }
+  if (ground && ground.battery != null && state === 'surface') o.rover_battery = Math.round(ground.battery) + '%';
+  return o; }
+function ariaSync() { const o = statusObj(), k = o.screen + '|' + Math.round(G.fuel / 10) + '|' + (cur ? cur.name : '') + '|' + JSON.stringify(G.store) + '|' + (hold ? JSON.stringify(hold) : '');
+  if (k !== ariaCtx) { ariaCtx = k; try { aria.sendContextualUpdate('Game update: ' + JSON.stringify(o)); } catch (e) {} } }
+const TOOLS = {
+  set_course: ({ destination }) => { if (state !== 'map') return 'A course can only be set from the star map. The ship is on the ' + state + ' screen.';
+    const d = nz(destination); let i = d ? asts.findIndex(a => d.includes(nz(a.name)) || nz(a.name).includes(d)) : -1;
+    if (i < 0) { const m = { first: 0, one: 0, second: 1, two: 1, third: 2, three: 2, fourth: 3, four: 3, last: 3 }; for (const k in m) if (new RegExp('\\b' + k + '\\b').test(d)) i = m[k];
+      if (/close|near|short/.test(d)) i = asts.reduce((b, a, j) => a.dist < asts[b].dist ? j : b, 0); if (/rich|best/.test(d)) i = asts.reduce((b, a, j) => a.left * a.rich > asts[b].left * asts[b].rich ? j : b, 0); }
+    if (i < 0) return 'No destination called "' + destination + '" in this system yet. The Moon and Mars are not on the map yet. Destinations now: ' + asts.map((a, j) => (j + 1) + '. ' + a.name + ' (class ' + a.cls + ', fuel ' + fuelCost(a) + ')').join('; ') + '.';
+    travel(i); return state === 'cruise' ? 'Course set for ' + cur.name + ', a class ' + cur.cls + ' asteroid. Cruise will take about ' + Math.round(cruise.dur) + ' seconds.' : 'Could not depart: the trip needs ' + fuelCost(asts[i]) + ' fuel and the ship has ' + Math.round(G.fuel) + '. Choose a closer target or mine water ice.'; },
+  begin_landing: ({ nudge } = {}) => { if (state === 'cruise') { cruise.t = cruise.dur; return 'Skipping to arrival. Automatic landing will begin immediately.'; }
+    if (state === 'descent') { const g = ground; if (g.padI == null) return 'Landing sequence is starting.'; if (nudge === 'left') g.padI = Math.max(0, g.padI - 1); else if (nudge === 'right') g.padI = Math.min(g.pads.length - 1, g.padI + 1); else if (nudge === 'center') { g.padI = 1; g.off = 0; } return 'Automatic landing is underway toward landing pad ' + (g.padI + 1) + ' of ' + g.pads.length + '. Altitude ' + Math.max(0, Math.round(GH(g.L.x) - g.L.y - 18)) + ' meters, descending at ' + Math.round(g.L.vy) + ' meters per second.'; }
+    return state === 'surface' ? 'The ship has already landed.' : 'No landing is possible from the ' + state + ' screen.'; },
+  scan_surface: () => { if (state === 'surface') { const g = ground; g.scanT = 4; for (const d of g.deposits) if (Math.abs(d.x - g.L.x) < 900) d.seen = true; SF.ping(); const out = g.deposits.filter(d => d.seen && d.amt > 0).sort((a, b) => Math.abs(a.x - g.L.x) - Math.abs(b.x - g.L.x)).slice(0, 8).map(d => RES[d.type].n.toLowerCase() + ' about ' + Math.round(Math.abs(d.x - g.rover.x) / 10) + ' meters ' + (d.x < g.rover.x ? 'left' : 'right') + ' of the rover');
+      return out.length ? 'Scan complete. Deposits: ' + out.join('; ') + '. The rover has ' + Math.round(g.battery) + ' percent battery.' : 'Scan complete. No deposits found nearby.'; }
+    if (state === 'map') return 'Surface scan needs a landing first. Orbital survey: ' + asts.map(a => a.name + ' is class ' + a.cls + ' (' + CLASS[a.cls].n + '), richness ' + Math.ceil(a.left * a.rich / 2) + ' of 5').join('; ') + '.';
+    return 'There is nothing to scan from the ' + state + ' screen.'; },
+  launch: () => { if (state !== 'surface' || ground.mode !== 'surface') return 'The ship is not on a surface, so there is nothing to launch from.'; board(); return state === 'ascent' ? 'Rover aboard. Lifting off now.' : 'The rover is too far from the lander. It must drive back first.'; },
+  ship_status: () => JSON.stringify(statusObj()),
+  open_workshop: () => { if (state !== 'map') return 'The workshop is available from the star map.'; return 'Workshop prices: ' + Object.keys(UPG).map(k => { const u = UPG[k], lv = G.ups[k] || 0, c = u.c(lv); return k + ' (' + u.n.toLowerCase() + ') costs ' + c + ' ' + u.res + (G.store[u.res] >= c ? ', affordable' : ', not affordable yet'); }).join('; ') + '. Stored: ' + JSON.stringify(G.store) + '.'; },
+  buy_upgrade: ({ upgrade }) => { if (state !== 'map') return 'Upgrades can be bought from the star map.'; const k = nz(upgrade); if (!UPG[k]) return 'Unknown upgrade. Options: cargo, drill, tank, repair.'; const b = JSON.stringify(G.store); toast = ''; buy(k); return JSON.stringify(G.store) !== b ? 'Purchased: ' + UPG[k].n.toLowerCase() + '.' : (toast || 'The purchase did not go through.'); },
+  start_warp: () => { if (state !== 'map') return 'Warp must be started from the star map.'; toast = ''; tryWarp(); return state === 'warp' ? 'Warp drive engaged. Hold on, Captain.' : (toast || 'Warp is not possible right now.'); }
+};
+async function ariaToggle() { if (ariaBusy) return; if (aria) { const a = aria; aria = null; ariaLabel(); try { await a.endSession(); } catch (e) {} return; }
+  ariaBusy = true; ariaLabel(); try { try { const st = await navigator.mediaDevices.getUserMedia({ audio: true }); st.getTracks().forEach(t => t.stop()); } catch (e) { throw new Error('microphone blocked'); }
+    const { Conversation } = await import('https://cdn.jsdelivr.net/npm/@elevenlabs/client@1.42.0/+esm'); if (voiceEl) try { voiceEl.pause(); } catch (e) {}
+    const c = await Conversation.startSession({ agentId: ARIA_ID, connectionType: 'webrtc', clientTools: TOOLS, onModeChange: m => { ariaMode = m.mode; ariaLabel(); }, onDisconnect: () => { aria = null; ariaLabel(); }, onError: m => { toastMsg('ARIA: ' + m); } });
+    aria = c; ariaCtx = ''; ariaMode = 'listening'; toastMsg('ARIA is online. Just talk.'); } catch (e) { toastMsg('Could not reach ARIA: ' + (e && e.message || e)); aria = null; }
+  ariaBusy = false; ariaLabel(); }
+ariaBtn.addEventListener('pointerdown', e => { e.preventDefault(); e.stopPropagation(); ariaToggle(); });
 let last = performance.now(); function frame(now) { const dt = Math.min(.05, (now - last) / 1000); last = now; if (!paused) update(dt); draw(); requestAnimationFrame(frame); } requestAnimationFrame(frame);
 document.addEventListener('visibilitychange', () => { paused = document.hidden; if (voiceEl && paused) try { voiceEl.pause(); } catch (e) {} else if (voiceEl && !voiceEl.ended) voiceEl.play().catch(() => {}); });
 setSound();
