@@ -1,0 +1,1298 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover">
+<title>Star Voyage</title>
+<meta name="description" content="Defend Earth from the asteroid swarm. Arcade Asteroids with a story, voice acting, fields, upgrades and a soundtrack.">
+<meta name="theme-color" content="#000000">
+
+<link rel="icon" type="image/png" href="../icon-192.png">
+<link rel="apple-touch-icon" href="../icon-180.png">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-title" content="Asteroids">
+<meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+<style>
+  html, body { margin:0; height:100%; background:#000; overflow:hidden; touch-action:none; overscroll-behavior:none;
+    -webkit-user-select:none; user-select:none; -webkit-touch-callout:none; -webkit-tap-highlight-color:transparent; }
+  canvas { display:block; margin:0 auto; background:#000; touch-action:none; outline:none;
+    width:min(100vw, calc((100vh - 34px) * 4 / 3)); width:min(100vw, calc((100dvh - 34px) * 4 / 3)); height:auto; aspect-ratio:4/3; }
+  /* Key guide under the game, desktop only (phones have labeled buttons instead). */
+  #keys { height:34px; display:flex; justify-content:center; align-items:center; gap:clamp(8px, 1.2vw, 18px); white-space:nowrap; overflow:hidden;
+    font:600 min(13px, 1.05vw)/1 "Courier New", monospace; color:#7f90bd; background:#000; }
+  #keys b { color:#cfeaff; font-weight:700; border:1px solid #3b4d86; border-radius:5px; padding:3px 6px; margin-right:4px; background:#0b1230; box-shadow:0 1px 0 #1a2550; }
+  #keys b + b { margin-left:-1px; }
+  body.touch #keys { display:none; }
+  body.touch canvas { width:min(100vw, calc(100vh * 4 / 3)); width:min(100vw, calc(100dvh * 4 / 3)); }
+  @media (pointer: coarse) { #keys { display:none; } canvas { width:min(100vw, calc(100vh * 4 / 3)); width:min(100vw, calc(100dvh * 4 / 3)); } }
+  /* On-screen controls: real buttons that sit out in the side margins, big and color-coded. */
+  :root { --u: clamp(46px, 14.5dvh, 100px); }
+  #pads { display:none; position:fixed; inset:0; z-index:5; pointer-events:none; }
+  body.playing #pads { display:block; }
+  .pad { position:absolute; pointer-events:auto; touch-action:none; border-radius:50%; display:flex; align-items:center; justify-content:center;
+    border:3px solid var(--c); background:var(--bg); box-shadow:0 0 14px var(--c); color:#fff; opacity:.88; padding:0; margin:0; }
+  .pad.on { background:var(--c); box-shadow:0 0 28px var(--c), inset 0 0 18px rgba(255,255,255,.55); transform:scale(.94); opacity:1; }
+  .pad svg { width:58%; height:58%; fill:none; stroke:currentColor; stroke-width:2.2; stroke-linecap:round; stroke-linejoin:round;
+    filter:drop-shadow(0 0 3px rgba(0,0,0,.7)); pointer-events:none; }
+  .pad svg .f { fill:currentColor; }
+  .pad .badge { position:absolute; top:-4px; right:-4px; min-width:1.5em; padding:0 .3em; border-radius:1em; background:#000c; border:2px solid var(--c);
+    font:700 calc(var(--u) * .24)/1.4 "Courier New", monospace; text-align:center; pointer-events:none; }
+  .pad.empty { opacity:.35; }
+  .pad.listening { background:var(--c); box-shadow:0 0 22px var(--c), inset 0 0 14px rgba(255,255,255,.5); opacity:1; }
+  .pad .eb { position:absolute; left:14%; right:14%; bottom:-9px; height:6px; border-radius:3px; background:#000a; border:1px solid var(--c); overflow:hidden; pointer-events:none; }
+  .pad .eb b { display:block; height:100%; width:100%; background:#35e07a; }
+  #mutePad .slash { display:none; } #mutePad.muted .slash { display:block; } #mutePad.muted .wave { display:none; }
+  #padL { position:absolute; left:max(10px, env(safe-area-inset-left, 0px)); bottom:max(26px, 17dvh); width:calc(var(--u) * 3.7); height:calc(var(--u) * 3.7); pointer-events:auto; touch-action:none; }
+  #padR { position:absolute; right:max(12px, env(safe-area-inset-right, 0px)); bottom:max(40px, 24dvh); width:calc(var(--u) * 2.9); height:calc(var(--u) * 2.75); }
+  #padT { position:absolute; top:max(8px, env(safe-area-inset-top, 0px)); right:max(10px, env(safe-area-inset-right, 0px)); display:flex; gap:10px; pointer-events:none; }
+  #padT .pad { opacity:.5; } #padT .pad.on { opacity:1; }
+  #padT .pad { position:static; width:calc(var(--u) * .62); height:calc(var(--u) * .62); }
+  #padT .pad.txt { width:auto; min-width:calc(var(--u) * .62); padding:0 .9em; border-radius:999px; font:700 calc(var(--u) * .2)/1 "Courier New", monospace; letter-spacing:.04em; white-space:nowrap; }
+  #bPad { left:0; bottom:0; width:calc(var(--u) * 1.05); height:calc(var(--u) * 1.05); }
+  #tPad { left:calc(var(--u) * 1.0); top:0; width:calc(var(--u) * 1.1); height:calc(var(--u) * 1.1); }
+  /* the joystick: aim it where you want the ship to point; push it further out to thrust */
+  #turn { position:absolute; inset:9%; border-radius:50%; pointer-events:none; touch-action:none; border:3px solid #3fb7ff; background:radial-gradient(circle, rgba(63,183,255,.10), rgba(63,183,255,.26)); box-shadow:0 0 16px #3fb7ff, inset 0 0 22px rgba(63,183,255,.25); opacity:.9; }
+  #turn::before { content:''; position:absolute; inset:23%; border-radius:50%; border:2px dashed rgba(255,138,31,.75); }
+  #turn::after { content:'THRUST'; position:absolute; left:0; right:0; bottom:7%; text-align:center; font:700 calc(var(--u) * .2)/1 "Courier New", monospace; color:rgba(255,138,31,.85); letter-spacing:.1em; }
+  #turn i { position:absolute; top:50%; left:50%; width:calc(var(--u) * 1.15); height:calc(var(--u) * 1.15); margin:calc(var(--u) * -.575) 0 0 calc(var(--u) * -.575); border-radius:50%;
+    background:radial-gradient(circle at 35% 30%, #d8f1ff, #3fb7ff 70%); box-shadow:0 0 16px #3fb7ff; transform:translate(var(--tx, 0px), var(--ty, 0px)); pointer-events:none; }
+  #turn.on { opacity:1; } #turn.thr i { background:radial-gradient(circle at 35% 30%, #ffe3c0, #ff8a1f 70%); box-shadow:0 0 22px #ff8a1f; }
+  #fPad { right:0; bottom:0; width:calc(var(--u) * 1.65); height:calc(var(--u) * 1.65); }
+  #sPad { left:0; bottom:0; width:calc(var(--u) * 1.05); height:calc(var(--u) * 1.05); }
+  #gPad { left:calc(var(--u) * .3); top:0; width:calc(var(--u) * 1.1); height:calc(var(--u) * 1.1); }
+  #wPad { right:calc(var(--u) * .4); top:calc(var(--u) * .1); width:calc(var(--u) * .78); height:calc(var(--u) * .78); }
+  body.swap #padL { left:auto; right:max(12px, env(safe-area-inset-right, 0px)); } body.swap #padR { right:auto; left:max(12px, env(safe-area-inset-left, 0px)); }
+  #cfg { display:none; position:fixed; inset:0; z-index:30; background:rgba(0,0,10,.82); align-items:center; justify-content:center; font:600 16px/1.4 "Courier New", monospace; color:#cfe; }
+  #cfg.open { display:flex; } #cfg .box { width:min(440px, 90vw); max-height:94dvh; overflow:auto; border:2px solid #3fb7ff; border-radius:14px; padding:18px 22px; background:#060a1c; box-shadow:0 0 24px #3fb7ff66; }
+  #cfg h2 { margin:0 0 12px; font-size:20px; letter-spacing:.12em; text-align:center; color:#7ff; }
+  #cfg label { display:flex; justify-content:space-between; margin-top:12px; } #cfg input[type=range] { width:100%; accent-color:#3fb7ff; height:34px; }
+  #cfg button { font:700 16px "Courier New", monospace; margin-top:14px; padding:12px 14px; width:100%; border-radius:10px; border:2px solid #3fb7ff; background:#0b1a3a; color:#fff; }
+  #cfg button.go { border-color:#6f9; background:#0d2a1c; }
+  #rot { display:none; position:fixed; inset:0; z-index:10; background:#000; color:#9ef; text-align:center;
+    align-items:center; justify-content:center; font:600 22px/1.5 "Courier New", monospace; padding:24px; }
+  @media (orientation: portrait) and (pointer: coarse) { #rot { display:flex; } }
+</style>
+</head>
+<body>
+<canvas id="c" width="960" height="720"></canvas>
+<div id="keys"><span><b>Mouse</b>Aim · outside ring = fly</span><span><b>Click</b>Fire (auto on rocks)</span><span><b>Right-click</b>Shield</span><span><b>W A D</b>or <b>←↑→</b></span><span><b>Shift</b>Fire</span><span><b>Space</b>Hold = shield, tap = grenade</span><span><b>⌘</b>Grenade</span><span><b>H</b>Hyperspace</span><span><b>P</b>Pause</span><span><b>M</b>Mute</span><span><b>O</b>Settings</span><span><b>Y</b>Music style</span><span><b>U</b>Your song</span><span><b>V</b>Voice</span><span><b>Enter</b>Start</span></div>
+<div id="pads">
+  <div id="padT">
+    <button class="pad txt" id="cfgPad" data-pad="settings" style="--c:#cfe;--bg:rgba(204,255,238,.14)" aria-label="Settings">SET</button>
+    <button class="pad txt" id="musicPad" data-pad="music" style="--c:#f6f;--bg:rgba(255,102,255,.18)" aria-label="Music style">MUSIC</button>
+    <button class="pad txt" id="autoPad" data-pad="auto" style="--c:#6f9;--bg:rgba(102,255,153,.20)" aria-label="Auto-fire">AUTO</button>
+    <button class="pad txt" id="modePad" data-pad="mode" style="--c:#ffd23d;--bg:rgba(255,210,61,.20)" aria-label="Joystick mode">AIM</button>
+    <button class="pad txt" id="sensPad" data-pad="sens" style="--c:#3fb7ff;--bg:rgba(63,183,255,.20)" aria-label="Joystick sensitivity">SENS</button>
+        <button class="pad" id="voicePad" data-pad="voice" style="--c:#6f9;--bg:rgba(102,255,153,.20)" aria-label="Voice commands"><svg viewBox="0 0 24 24"><rect class="f" x="9" y="3" width="6" height="11" rx="3"/><path d="M5 11a7 7 0 0 0 14 0M12 18v3M8 21h8"/></svg></button>
+    <button class="pad" id="mutePad" data-pad="mute" style="--c:#8fa0cc;--bg:rgba(143,160,204,.22)" aria-label="Sound on or off"><svg viewBox="0 0 24 24"><path class="f" d="M4 9h4l5-4v14l-5-4H4z"/><path class="wave" d="M16.5 9a4 4 0 0 1 0 6M19 6.5a8 8 0 0 1 0 11"/><path class="slash" d="M3 3l18 18"/></svg></button>
+    <button class="pad" data-pad="pause" style="--c:#8fa0cc;--bg:rgba(143,160,204,.22)" aria-label="Pause"><svg viewBox="0 0 24 24"><path class="f" d="M7 5h3.5v14H7zM13.5 5H17v14h-3.5z"/></svg></button>
+  </div>
+  <div id="padL">
+<div id="turn" aria-label="Joystick: aim the ship, push far to thrust"><i></i></div>
+  </div>
+  <div id="padR">
+    <button class="pad" id="wPad" data-pad="hyper" style="--c:#b06cff;--bg:rgba(176,108,255,.28)" aria-label="Warp"><svg viewBox="0 0 24 24"><path d="M12 3a9 9 0 1 0 9 9"/><path d="M12 7.5a4.5 4.5 0 1 0 4.5 4.5"/><circle class="f" cx="12" cy="12" r="1.4"/></svg></button>
+    <button class="pad" id="gPad" data-pad="bomb" style="--c:#f2c230;--bg:rgba(242,194,48,.28)" aria-label="Grenade"><svg viewBox="0 0 24 24"><circle cx="12" cy="14.5" r="6.5" class="f" fill-opacity=".35"/><path d="M9.5 8.5h5V5h-5z"/><path d="M14.5 5.5L19.5 4v3"/><circle cx="7.6" cy="4.8" r="2.1"/><path d="M8.2 12l7.2 7M15.8 12l-7.2 7"/></svg><span class="badge" id="bombN">2</span></button>
+    <button class="pad" id="sPad" data-pad="shield" style="--c:#35e07a;--bg:rgba(53,224,122,.26)" aria-label="Shield"><svg viewBox="0 0 24 24"><path class="f" fill-opacity=".35" d="M12 3l8 3v6c0 4.5-3.5 8-8 9.5C7.5 20 4 16.5 4 12V6z"/><path d="M8.5 12l2.5 2.5 4.5-5"/></svg><i class="eb"><b id="shE"></b></i></button>
+    <button class="pad" id="fPad" data-pad="fire" style="--c:#ff3b3b;--bg:rgba(255,59,59,.30)" aria-label="Fire"><svg viewBox="0 0 24 24"><circle cx="12" cy="12" r="6.5"/><path d="M12 2v5M12 17v5M2 12h5M17 12h5"/><circle class="f" cx="12" cy="12" r="2"/></svg></button>
+  </div>
+</div>
+<div id="cfg"><div class="box"><h2>SETTINGS</h2>
+  <button id="cfgSide"></button>
+  <button id="cfgWarp" style="display:none"></button>
+  <button id="cfgSolid"></button>
+  <button id="cfgFull"></button>
+  <label><span>FLY RING (aim cursor goes past it to thrust)</span><span id="cfgRingV"></span></label><input id="cfgRing" type="range" min="50" max="240">
+  <label><span>GAME SOUNDS</span><span id="cfgSfxV"></span></label><input id="cfgSfx" type="range" min="0" max="100">
+  <label><span>MUSIC</span><span id="cfgMusV"></span></label><input id="cfgMus" type="range" min="0" max="100">
+  <button id="cfgMusic"></button><button class="go" id="cfgClose">RESUME</button></div></div>
+<div id="rot">Turn your phone sideways to play.<br>Asteroids needs a wide screen.</div>
+<script>
+// ===== Classic Asteroids (vector style) =====
+// Controls: ←/→ rotate, ↑ thrust, SHIFT / click fire, SPACE hold = shield, tap = grenade, H hyperspace, V voice commands, ENTER start, P pause, M mute
+const cv = document.getElementById('c'), ctx = cv.getContext('2d');
+const W = cv.width, H = cv.height, TAU = Math.PI * 2;
+
+// ---------- Audio (tiny WebAudio synth) ----------
+let actx = null, muted = false;
+let volSfx = 1, volMus = 1, swapSides = false, warp = false, solidRocks = false, ringR = 190, wantFull = true; // settings (saved in the browser)
+try { const v = JSON.parse(localStorage.getItem('ll_settings') || '{}'); if (typeof v.sfx === 'number') volSfx = v.sfx; if (typeof v.mus === 'number') volMus = v.mus; swapSides = !!v.swap;  if (typeof v.solid === 'boolean') solidRocks = v.solid; if (typeof v.full === 'boolean') wantFull = v.full; if (typeof v.ring === 'number') ringR = Math.max(50, Math.min(240, v.ring)); } catch (e) {}
+const saveSettings = () => { try { localStorage.setItem('ll_settings', JSON.stringify({ sfx: volSfx, mus: volMus, swap: swapSides, warp, solid: solidRocks, ring: ringR, full: wantFull })); } catch (e) {} };
+function audio() {
+  if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
+  if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
+  return actx;
+}
+function tone(freq, dur, type = 'square', vol = 0.08, slide = 0) {
+  const a = audio(); if (!a || muted) return;
+  const o = a.createOscillator(), g = a.createGain();
+  o.type = type; o.frequency.setValueAtTime(freq, a.currentTime);
+  if (slide) o.frequency.exponentialRampToValueAtTime(Math.max(20, freq + slide), a.currentTime + dur);
+  if (volSfx <= 0) return; g.gain.setValueAtTime(vol * volSfx, a.currentTime);
+  g.gain.exponentialRampToValueAtTime(0.0001, a.currentTime + dur);
+  o.connect(g).connect(a.destination); o.start(); o.stop(a.currentTime + dur);
+}
+function noise(dur, vol = 0.15, freq = 800) {
+  const a = audio(); if (!a || muted) return;
+  const n = Math.floor(a.sampleRate * dur), buf = a.createBuffer(1, n, a.sampleRate), d = buf.getChannelData(0);
+  for (let i = 0; i < n; i++) d[i] = (Math.random() * 2 - 1) * (1 - i / n);
+  const s = a.createBufferSource(), f = a.createBiquadFilter(), g = a.createGain();
+  s.buffer = buf; f.type = 'lowpass'; f.frequency.value = freq; g.gain.value = vol * volSfx;
+  s.connect(f).connect(g).connect(a.destination); s.start();
+}
+const synth = {
+  fire: () => tone(880, 0.12, 'square', 0.06, -600),
+  ufoFire: () => tone(500, 0.15, 'sawtooth', 0.05, -300),
+  boom: size => noise(size === 3 ? 0.5 : size === 2 ? 0.3 : 0.18, 0.2, size === 3 ? 400 : size === 2 ? 800 : 1500),
+  shipBoom: () => noise(1.0, 0.3, 600),
+  thrust: () => noise(0.08, 0.05, 300),
+  extra: () => { tone(660, 0.1); setTimeout(() => tone(990, 0.2), 100); },
+  hyper: () => tone(200, 0.3, 'sine', 0.1, 800),
+};
+// ---------- Recorded audio (ElevenLabs) with synth fallback ----------
+// Files live in ./audio/sfx and ./audio/voice. Anything missing quietly falls back to the synth.
+const SFX_FILES = ['laser','thrust','boom_large','boom_medium','boom_small','ship_boom','ufo_loop','ufo_fire','ufo_boom',
+  'hyperspace','extra_life','alarm','coin','game_over','shield','radio','space_ambience','shield_loop','shield_hit','shield_break','hull_hit','upgrade','grenade'];
+const VOICE_FILES = ['story1','story2','story3','story4','ctrl_contact','ctrl_ship_lost','ctrl_last_ship','ctrl_cleared',
+  'ctrl_unidentified','ctrl_extra_ship','ctrl_all_lost','ann_title','ann_incoming','ann_extra_life','ann_game_over',
+  'ann_insert_coin','ann_high_score','ann_hyperspace','ann_accelerating','ann_pilot_down',
+  'alien_world_ends','alien_we_see_you','alien_earth_ours','alien_impossible','ann_shields_up','ann_shields_down','ann_upgrade','ann_grenade',
+  'fld_standard','fld_dense','fld_ice','fld_iron','fld_volatile','fld_gravity','fld_mother'];
+// Clips load through Web Audio (fetch + decode). That works inside locked-down embedded pages and on iPhones, where the plain
+// <audio> element is often blocked. If fetch isn't possible (opening the file straight from disk), it falls back to <audio>.
+class WebClip { // acts like an <audio> element: play, pause, loop, volume, paused, ended, onended, cloneNode
+  constructor(buf) { this.buf = buf; this.paused = true; this.ended = false; this.loop = false; this.onended = null; this._vol = 1; this._src = null; this._g = null; }
+  get volume() { return this._vol; }
+  set volume(v) { this._vol = v; if (this._g) this._g.gain.value = v; }
+  cloneNode() { return new WebClip(this.buf); }
+  play() {
+    const a = audio(); if (!a || !this.buf) return Promise.resolve();
+    this.pause(); const src = a.createBufferSource(), g = a.createGain();
+    src.buffer = this.buf; src.loop = this.loop; g.gain.value = this._vol; src.connect(g).connect(a.destination);
+    src.onended = () => { if (this._src !== src) return; this._src = null; this.paused = true; this.ended = true; if (this.onended) this.onended(); };
+    this._src = src; this._g = g; this.paused = false; this.ended = false; src.start(); return Promise.resolve();
+  }
+  pause() { const s = this._src; this._src = null; if (s) { s.onended = null; try { s.stop(); } catch (e) {} } this.paused = true; }
+}
+const useWeb = typeof fetch === 'function' && location.protocol !== 'file:';
+const clips = {};
+function elClip(url) {
+  const a = new Audio(url); a.preload = 'auto';
+  a.addEventListener('canplaythrough', () => a._ok = true); a.addEventListener('error', () => a._bad = true);
+  return a;
+}
+async function loadWeb(key, slot, url) {
+  try {
+    const r = await fetch(url); if (!r.ok) throw new Error(r.status);
+    const ctx = audio(); if (!ctx) throw new Error('no audio');
+    slot.buf = await ctx.decodeAudioData(await r.arrayBuffer()); slot._ok = true;
+  } catch (e) { clips[key] = elClip(url); }
+}
+// Loading is lazy and throttled so the game never stalls: a few files at a time (one on phones), with a short breather between.
+// Anything not loaded yet loads the first time it is needed (ensure), and the sound effects fall back to the synth until then.
+const lite = matchMedia('(pointer: coarse)').matches; // phones and tablets get lighter loading
+const loadQ = []; let loading = 0;
+function pump() {
+  while (loading < (lite ? 1 : 2) && loadQ.length) {
+    const k = loadQ.shift(), sl = clips[k]; if (!(sl instanceof WebClip) || sl._ok || sl._started) continue;
+    sl._started = true; loading++;
+    loadWeb(k, sl, sl._url).finally(() => { loading--; setTimeout(pump, lite ? 120 : 20); });
+  }
+}
+function ensure(key) { const sl = clips[key]; if (sl instanceof WebClip && !sl._ok && !sl._started) { loadQ.unshift(key); pump(); } }
+function registerClip(key, url) {
+  if (useWeb) { const sl = new WebClip(null); sl._ok = false; sl._started = false; sl._url = url; clips[key] = sl; }
+  else clips[key] = elClip(url);
+}
+const PRIORITY = ['story1', 'laser', 'boom_small', 'boom_medium', 'boom_large', 'coin', 'thrust', 'story2', 'story3', 'story4', 'm_title',
+  'ctrl_contact', 'ship_boom', 'radio', 'alarm', 'shield', 'shield_loop', 'shield_hit', 'shield_break', 'hull_hit', 'upgrade', 'fld_standard', 'm_wave_early'];
+function startPrefetch() { // desktop: load everything in the background. phone: just the essentials, the rest on demand.
+  const keys = lite ? PRIORITY : [...PRIORITY, ...Object.keys(clips).filter(k => !PRIORITY.includes(k))];
+  for (const k of keys) if (clips[k] instanceof WebClip) loadQ.push(k);
+  pump();
+}
+for (const [dir, list] of [['sfx', SFX_FILES], ['voice', VOICE_FILES]]) for (const n of list) registerClip(n, `../audio/${dir}/${n}.mp3`);
+function playClip(name, vol = 1) {
+  const a = clips[name]; if (!a) return false; if (!a._ok) { ensure(name); return false; } if (muted) return false;
+  const c = a.cloneNode(); c.volume = Math.min(1, vol * (name.startsWith('m_') ? volMus : volSfx)); c.play().catch(() => {}); return c;
+}
+const loops = {};
+function loopSet(name, on, vol = 0.5) {
+  const a = clips[name];
+  if (!a || !a._ok) { if (a && on) ensure(name); if (name === 'thrust' && on && Math.random() < 0.5) synth.thrust(); return; }
+  let l = loops[name]; if (!l) { l = loops[name] = a.cloneNode(); l.loop = true; l.volume = Math.min(1, vol * volSfx); }
+  if (on && !muted) { if (l.paused) l.play().catch(() => {}); } else if (!l.paused) l.pause();
+}
+const sfx = {
+  fire: () => playClip('laser', 0.45) || synth.fire(),
+  ufoFire: () => playClip('ufo_fire', 0.6) || synth.ufoFire(),
+  boom: s => playClip(s >= 3 ? 'boom_large' : s === 2 ? 'boom_medium' : 'boom_small', 0.8) || synth.boom(s),
+  ufoBoom: () => playClip('ufo_boom', 0.8) || synth.boom(2),
+  shipBoom: () => playClip('ship_boom', 1) || synth.shipBoom(),
+  extra: () => playClip('extra_life', 0.8) || synth.extra(),
+  hyper: () => playClip('hyperspace', 0.7) || synth.hyper(),
+  alarm: () => playClip('alarm', 0.5),
+  shield: () => playClip('shield', 0.5),
+  shieldHit: () => playClip('shield_hit', 0.6) || tone(700, 0.12, 'sine', 0.08, -300),
+  hullHit: () => playClip('hull_hit', 0.8) || synth.boom(1),
+  upgrade: () => playClip('upgrade', 0.7) || synth.extra(),
+  grenadeBlast: () => playClip('grenade', 0.9) || synth.boom(3),
+  shieldBreak: () => playClip('shield_break', 0.8) || tone(400, 0.5, 'sawtooth', 0.08, -300),
+  coin: () => playClip('coin', 0.8),
+  gameOver: () => playClip('game_over', 0.8),
+};
+// Voice channel: one voice at a time; a new line only interrupts a lower-priority one. Always shows a subtitle.
+let voice = null, voicePri = 0, subText = '', subT = 0;
+function say(name, text, pri = 1) {
+  if (voice && !voice.ended && !voice.paused && pri <= voicePri) return;
+  if (voice) voice.pause();
+  if (name.startsWith('ctrl_')) playClip('radio', 0.3);
+  const c = playClip(name, 1); voice = c || null; voicePri = pri; subText = text;
+  if (c) { subT = 60; c.onended = () => { if (voice === c) subT = 0.8; }; } else subT = 2 + text.length * 0.05;
+}
+// Opening story, spoken over deep-space ambience. Plays on its own timer if the voice files aren't there.
+const STORY = [
+  ['story1', 'The year is 2184. Beyond the orbit of Neptune, our deepest telescopes found something... moving in the dark.'],
+  ['story2', 'A swarm. Ten thousand asteroids, tumbling out of the void... and every single one of them aimed at Earth.'],
+  ['story3', 'There was no time to evacuate. No time to build a better defense. There was only one ship left in range. Yours.'],
+  ['story4', 'Command has given you a name: the Last Line. Hold the field. Break the rock. Let nothing through. Earth is counting on you, pilot. Launch.'],
+];
+let st = { i: 0, t: 0, phase: 'gap', clip: null };
+function startStory() { fromRestart = false; newGame(); }
+function endStory() { if (st.clip) st.clip.pause(); loopSet('space_ambience', false); fromRestart = false; newGame(); }
+function updateStory(dt) {
+  st.t += dt;
+  if (st.phase === 'gap') {
+    if (st.t > 1.0) { st.clip = playClip(STORY[st.i][0], 1); st.phase = 'speak'; st.t = 0; st.min = STORY[st.i][1].length * 0.065 + 1.5; }
+  } else {
+    const over = st.clip ? (st.clip.ended || st.t > 25) : st.t > st.min;
+    if (over && st.t > 1.5) { st.i++; st.t = 0; st.phase = 'gap'; if (st.i >= STORY.length) endStory(); }
+  }
+}
+function wrapText(str, x, y, maxW, lh, size) {
+  ctx.font = `${size}px "Courier New", monospace`; ctx.textAlign = 'center';
+  let line = '', row = 0; const lines = [];
+  for (const w of str.split(' ')) { const t = line ? line + ' ' + w : w;
+    if (ctx.measureText(t).width > maxW && line) { lines.push(line); line = w; } else line = t; }
+  lines.push(line); lines.forEach((l, i) => ctx.fillText(l, x, y + i * lh));
+}
+function drawStory() {
+  const entry = STORY[Math.min(st.i, STORY.length - 1)];
+  ctx.globalAlpha = st.phase === 'speak' ? Math.min(1, st.t / 0.8) : Math.max(0, 1 - st.t / 0.4);
+  wrapText(entry[1], W / 2, H / 2 - 40, W - 220, 36, 26);
+  ctx.globalAlpha = 1; text(touchMode ? 'TAP TO SKIP' : 'SPACE / ENTER TO SKIP', W / 2, H - 40, 14);
+}
+function gameOverSeq() {
+  state = 'over'; playClip('m_gameover', 0.7) || sfx.gameOver(); say('ann_game_over', 'Game over. The field claims another.', 3);
+  const newHigh = score > 0 && score > startHi;
+  setTimeout(() => { if (state !== 'over') return;
+    if (newHigh) { playClip('m_victory', 0.7); say('ann_high_score', 'New high score!', 2); }
+    else say('ctrl_all_lost', 'CONTROL: All ships lost. Control signing off. Goodbye, pilot.', 2); }, 3200);
+  setTimeout(() => { if (state === 'over') say('ann_insert_coin', 'Insert coin.', 1); }, 11000);
+}
+
+// ---------- Music (ElevenLabs) — crossfades by wave, ducks under voices ----------
+for (const n of ['title', 'wave_early', 'gameplay', 'between_waves', 'boss', 'deep_space', 'frontier', 'final_stand', 'gameover', 'victory', 'techno_a', 'techno_b', 'techno_c', 'fighter_pilot_drive']) {
+  registerClip('m_' + n, `../audio/music/${n}.mp3`);
+}
+startPrefetch();
+let musicCur = null; const musicEls = {};
+// Music styles: CLASSIC (orchestral tiers), TECHNO, MY SONG (built-in Fighter Pilot Drive, or your own upload with U)
+const MSTYLES = ['classic', 'techno', 'mine'], MSNAME = { classic: 'CLASSIC', techno: 'TECHNO', mine: 'MY SONG' };
+let musicStyle = 'classic'; try { const v = localStorage.getItem('ll_music'); if (MSTYLES.includes(v)) musicStyle = v; } catch (e) {}
+function setMusicStyle(st) { musicStyle = st; try { localStorage.setItem('ll_music', st); } catch (e) {} voiceSay('Music: ' + MSNAME[st], 2.5); }
+function cycleMusic() { setMusicStyle(MSTYLES[(MSTYLES.indexOf(musicStyle) + 1) % MSTYLES.length]); }
+let mineName = 'fighter_pilot_drive'; // swapped for 'm_mine' when you upload a song
+const idb = (mode, fn) => new Promise((res, rej) => { const rq = indexedDB.open('lastline', 1); rq.onupgradeneeded = () => rq.result.createObjectStore('kv'); rq.onerror = () => rej(rq.error);
+  rq.onsuccess = () => { const tx = rq.result.transaction('kv', mode), r = fn(tx.objectStore('kv')); tx.oncomplete = () => res(r && r.result); tx.onerror = () => rej(tx.error); }; });
+function useMine(blob) { registerClip('m_mine', URL.createObjectURL(blob)); delete musicEls.mine; mineName = 'mine'; }
+try { idb('readonly', st => st.get('song')).then(b => { if (b) useMine(b); }).catch(() => {}); } catch (e) {}
+const upInput = Object.assign(document.createElement('input'), { type: 'file', accept: 'audio/*' });
+upInput.onchange = () => { const f = upInput.files[0]; if (!f) return; useMine(f); setMusicStyle('mine'); voiceSay('Your song loaded: ' + f.name.slice(0, 30), 3); idb('readwrite', st => st.put(f, 'song')).catch(() => {}); upInput.value = ''; };
+function pickSong() { upInput.click(); }
+// ---------- Settings panel: swap controls left/right, game sound volume, music volume ----------
+// Full screen: browsers only allow it from a tap or key press, so it is requested when you start a game. (iPhone Safari cannot do this: add the game to the Home Screen instead.)
+const canFull = !!(document.documentElement.requestFullscreen || document.documentElement.webkitRequestFullscreen);
+function goFull() { const el = document.documentElement; if (document.fullscreenElement || document.webkitFullscreenElement) return; try { const r = (el.requestFullscreen || el.webkitRequestFullscreen).call(el); if (r && r.catch) r.catch(() => {}); } catch (e) {} }
+function toggleFull() { if (document.fullscreenElement || document.webkitFullscreenElement) { try { (document.exitFullscreen || document.webkitExitFullscreen).call(document); } catch (e) {} } else goFull(); }
+document.addEventListener('pointerdown', () => { if ((state === 'title' || state === 'over') && wantFull && canFull) goFull(); }, true);
+document.addEventListener('keydown', e => { if ((state === 'title' || state === 'over') && (e.code === 'Enter' || e.code === 'Space') && wantFull && canFull) goFull(); if (e.code === 'KeyF') toggleFull(); }, true);
+const cfgEl = document.getElementById('cfg'), $ = id => document.getElementById(id); let cfgPrev = null;
+function cfgSync() { document.body.classList.toggle('swap', swapSides); $('cfgSide').textContent = 'JOYSTICK ON THE ' + (swapSides ? 'RIGHT' : 'LEFT') + '  (TAP TO SWAP)';
+  $('cfgFull').textContent = canFull ? 'FULL SCREEN ON START: ' + (wantFull ? 'ON' : 'OFF') + '  (F KEY TOGGLES NOW)' : 'FULL SCREEN: ON IPHONE, SHARE > ADD TO HOME SCREEN, THEN OPEN FROM THERE'; $('cfgRing').value = ringR; $('cfgRingV').textContent = ringR < 100 ? 'CLOSE' : ringR > 170 ? 'FAR' : 'MEDIUM'; $('cfgSolid').textContent = 'ROCKS: ' + (solidRocks ? 'SOLID GREY (TAP FOR WIREFRAME)' : 'WIREFRAME (TAP FOR SOLID GREY)'); $('cfgWarp').textContent = 'SECTOR WARP: ' + (warp ? 'ON - FLY OFF AN EDGE TO CHANGE PLACE' : 'OFF - EDGES WRAP AROUND'); $('cfgSfx').value = Math.round(volSfx * 100); $('cfgMus').value = Math.round(volMus * 100); $('cfgSfxV').textContent = Math.round(volSfx * 100) + '%'; $('cfgMusV').textContent = Math.round(volMus * 100) + '%';
+  $('cfgMusic').textContent = 'MUSIC STYLE: ' + MSNAME[musicStyle] + '  (TAP TO CHANGE)'; }
+function openCfg(on) { if (on === cfgEl.classList.contains('open')) return; cfgEl.classList.toggle('open', on);
+  if (on) { cfgPrev = state; if (state === 'play') state = 'pause'; for (const k in keys) keys[k] = false; cfgSync(); } else { if (cfgPrev === 'play' && state === 'pause') state = 'play'; } }
+cfgEl.addEventListener('pointerdown', e => e.stopPropagation()); cfgEl.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
+$('cfgSide').onclick = () => { swapSides = !swapSides; saveSettings(); cfgSync(); };
+$('cfgFull').onclick = () => { if (!canFull) return; wantFull = !wantFull; saveSettings(); cfgSync(); if (wantFull) goFull(); };
+$('cfgSolid').onclick = () => { solidRocks = !solidRocks; saveSettings(); cfgSync(); };
+$('cfgWarp').onclick = () => { warp = !warp; sx = sy = 1; for (const k in sectStore) delete sectStore[k]; saveSettings(); cfgSync(); };
+$('cfgRing').oninput = e => { ringR = +e.target.value; saveSettings(); cfgSync(); };
+$('cfgSfx').oninput = e => { volSfx = e.target.value / 100; saveSettings(); cfgSync(); }; $('cfgSfx').onchange = () => { tone(880, 0.12, 'square', 0.06, -600); };
+$('cfgMus').oninput = e => { volMus = e.target.value / 100; saveSettings(); cfgSync(); };
+$('cfgMusic').onclick = () => { cycleMusic(); cfgSync(); }; $('cfgClose').onclick = () => openCfg(false);
+cfgSync();
+function musicPick() {
+  if (state === 'story') return 'title';
+  if (state === 'play' || state === 'pause') {
+    if (!rocks.length && !ufo && musicStyle === 'classic') return 'between_waves';
+    if (musicStyle === 'mine') return mineName;
+    if (musicStyle === 'techno') return wave >= 12 ? 'techno_c' : wave >= 6 ? 'techno_b' : 'techno_a';
+    return wave >= 15 ? 'final_stand' : wave >= 12 ? 'frontier' : wave >= 9 ? 'deep_space' : wave >= 6 ? 'boss' : wave >= 4 ? 'gameplay' : 'wave_early';
+  }
+  return null;
+}
+function musicSet(name) {
+  musicCur = name; if (!name || (musicEls[name] && !musicEls[name].paused)) return;
+  const a = clips['m_' + name]; if (!a) return;
+  if (!a._ok) { ensure('m_' + name); return; } // not loaded yet: it starts as soon as it is (retried every frame)
+  const e = musicEls[name] || (musicEls[name] = Object.assign(a.cloneNode(), { loop: true, volume: 0 }));
+  if (e.paused) e.play().catch(() => {});
+}
+function musicTick(dt) {
+  const talking = (voice && !voice.paused && !voice.ended) || (state === 'story' && st.clip && !st.clip.ended);
+  for (const [name, e] of Object.entries(musicEls)) {
+    const target = name === musicCur && !muted ? (talking ? 0.12 : 0.32) * volMus : 0;
+    e.volume = Math.max(0, Math.min(1, e.volume + Math.max(-dt * 0.5, Math.min(dt * 0.5, target - e.volume))));
+    if (target === 0 && e.volume === 0 && !e.paused) e.pause();
+  }
+}
+
+// Classic two-note heartbeat that speeds up as asteroids dwindle
+let beatT = 0, beatHi = false;
+function heartbeat(dt) {
+  if (state !== 'play' || !ship.alive || (musicCur && musicEls[musicCur])) return; // recorded music replaces the synth beat
+  const total = rocks.length, interval = Math.max(0.28, 1.0 - (wave * 0.02) - Math.max(0, (12 - total)) * 0.04);
+  beatT -= dt;
+  if (beatT <= 0) { beatT = interval; beatHi = !beatHi; tone(beatHi ? 55 : 49, 0.12, 'triangle', 0.18); }
+}
+
+// ---------- Input ----------
+const keys = {};
+const GAMEKEYS = new Set(['ArrowLeft', 'ArrowRight', 'ArrowUp', 'ArrowDown', 'Space', 'Enter', 'KeyB', 'KeyG', 'KeyH', 'KeyX', 'KeyS', 'KeyP', 'KeyM', 'KeyO', 'KeyY', 'KeyU', 'KeyC', 'KeyV', 'KeyW', 'KeyA', 'KeyD']);
+const MODS = new Set(['Alt', 'Meta', 'Control', 'Shift']);
+addEventListener('keydown', e => {
+  // Option, Command and Control sit right next to the arrow keys. If one is hit by accident, ignore it and stop the browser acting on it
+  // (no "back", no menus). On a Mac, a key released while Command is down never reports its release, so drop every held key when Command changes.
+  if (GAMEKEYS.has(e.code) || e.key === 'Alt' || e.key === 'Meta' || e.key === 'Control') e.preventDefault();
+  if (e.key === 'Meta') for (const k in keys) keys[k] = false;
+  if (e.key === 'Meta') { if (!e.repeat) onPress('MetaLeft'); return; } // Command = grenade / smart bomb
+  if (e.key === 'Shift') { if (!keys[e.code]) { keys[e.code] = true; onPress('ShiftLeft'); } return; } // Shift = fire (hold to keep firing)
+  if (MODS.has(e.key)) return;
+  if (/^(Arrow|Key[WASD])/.test(e.code) && typeof mouse !== 'undefined') mouse.on = false; // keys take over from the mouse until it moves again
+  if (!keys[e.code]) onPress(e.code); keys[e.code] = true;
+});
+addEventListener('keyup', e => {
+  if (e.code === 'Space' && spaceDownT && state === 'play' && ship.alive && performance.now() - spaceDownT < 230 && !ship.shield) grenade(); // a quick tap throws a grenade
+  if (e.code === 'Space') spaceDownT = 0;
+  if (e.key === 'Alt' || e.key === 'Meta') { e.preventDefault(); for (const k in keys) keys[k] = false; }
+  keys[e.code] = false;
+});
+// Switching away (Spotlight, another window, the chat beside the game) pauses the game instead of letting you die.
+function autoPause() { for (const k in keys) keys[k] = false; mouse.l = mouse.r = false; if (state === 'play') state = 'pause'; }
+addEventListener('blur', autoPause);
+document.addEventListener('visibilitychange', () => { if (document.hidden) autoPause(); });
+
+// ---------- Voice commands (Web Speech API) ----------
+// Say a command out loud. Works in Chrome, Edge and Safari on the real website; browsers block the microphone inside the claude.ai preview.
+const SR = window.SpeechRecognition || window.webkitSpeechRecognition;
+let voiceOn = false, voiceRec = null, voiceListening = false, voiceHeard = '', voiceHeardT = 0, voiceNote = '', voiceNoteT = 0, voiceQuietAt = 0, voiceInit = false; const voiceLast = {};
+let voiceShield = false, voiceShieldT = 0, spaceDownT = 0;
+const VOICE_HINT = 'shields, shields off, grenade, hyperspace, pause, mute';
+function voiceStartGame() { if (state === 'title') { sfx.coin(); startStory(); } else if (state === 'over') { sfx.coin(); fromRestart = true; newGame(); } else if (state === 'story') endStory(); else if (state === 'pause') state = 'play'; }
+const VOICE_CMDS = [
+  [/\b(shields? (down|off)|drop (the )?shields?|lower (the )?shields?|cancel shields?|no shields?)\b/, 'shields off', () => { voiceShield = false; }],
+  [/\b(shields?|force ?field)\b/, 'shields', () => { voiceShield = true; voiceShieldT = 5; }], // a voice shield lowers itself after 5 seconds, or the moment you fire
+  [/\b(grenades?|bombs?|boom|blast)\b/, 'grenade', () => { if (state === 'play' && ship.alive) grenade(); }],
+  [/\b(hyper ?space|hyper|warp|jump|teleport)\b/, 'hyperspace', () => { if (state === 'play' && ship.alive) hyperspace(); }],
+  [/\b(unmute|sound on)\b/, 'unmute', () => { muted = false; }],
+  [/\b(mute|silence|quiet)\b/, 'mute', () => { muted = true; }],
+  [/\b(pause|stop|hold on|wait)\b/, 'pause', () => { if (state === 'play') state = 'pause'; }],
+  [/\b(resume|continue|unpause|keep going)\b/, 'resume', () => { if (state === 'pause') state = 'play'; }],
+  [/\b(start|begin|launch|new game|play again)\b/, 'start', voiceStartGame],
+];
+function voiceSay(msg, secs = 4) { voiceNote = msg; voiceNoteT = secs; }
+// The microphone can hear the announcer through the speakers ("Smart bomb." would set off a bomb). So while a voice line is playing,
+// ignore a phrase only if every word of it is in what the announcer is saying. Anything else you say still counts.
+function voiceIsEcho(heard) {
+  const words = heard.split(/\s+/).filter(Boolean), said = new Set(String(subText || '').toLowerCase().replace(/[^a-z ]/g, ' ').split(/\s+/));
+  return words.length > 0 && words.every(w => said.has(w));
+}
+function voiceHandle(text) {
+  let rest = text.toLowerCase().replace(/[^a-z ]/g, ' ');
+  if (performance.now() < voiceQuietAt && voiceIsEcho(rest)) return;
+  voiceHeard = text.trim(); voiceHeardT = 4;
+  for (const [re, name, fn] of VOICE_CMDS) {
+    if (!re.test(rest)) continue; rest = rest.replace(re, ' ');
+    const now = performance.now(); if (now - (voiceLast[name] || 0) < 1300) continue; voiceLast[name] = now;
+    fn(); voiceHeard = name.toUpperCase();
+  }
+}
+function voiceStart() {
+  if (!SR) { voiceOn = false; voiceSay('Voice commands need Chrome, Edge or Safari.', 6); return; }
+  try {
+    voiceRec = new SR(); voiceRec.continuous = true; voiceRec.interimResults = true; voiceRec.lang = 'en-US';
+    voiceRec.onstart = () => { voiceListening = true; voiceSay('Mic is on. Say: ' + VOICE_HINT, 4); };
+    voiceRec.onaudiostart = () => { voiceHeard = '(hearing you)'; voiceHeardT = 1.5; };
+    voiceRec.onresult = e => { for (let i = e.resultIndex; i < e.results.length; i++) voiceHandle(e.results[i][0].transcript); };
+    voiceRec.onerror = e => {
+      if (e.error === 'not-allowed' || e.error === 'service-not-allowed') { voiceOn = false; voiceListening = false; voiceSay('Microphone blocked. Click the lock icon in the address bar, allow Microphone, then press V.', 9); }
+      else if (e.error === 'audio-capture') { voiceOn = false; voiceListening = false; voiceSay('No microphone found.', 6); }
+      else if (e.error === 'network') { voiceOn = false; voiceListening = false; voiceSay('This browser cannot reach its speech service (Brave and some setups block it). Try Chrome or Safari.', 10); }
+      else if (e.error === 'language-not-supported') { voiceOn = false; voiceSay('Speech language not supported here.', 6); }
+    };
+    voiceRec.onend = () => { voiceListening = false; if (voiceOn) setTimeout(() => { try { voiceRec.start(); } catch (err) {} }, 300); };
+    voiceRec.start();
+  } catch (err) { voiceOn = false; voiceSay('Could not start voice commands.', 5); }
+}
+function voiceToggle() {
+  voiceOn = !voiceOn;
+  if (voiceOn) { voiceStart(); if (voiceOn) voiceSay('Listening. Say: ' + VOICE_HINT, 5); try { localStorage.setItem('voice-on', '1'); } catch (e) {} }
+  else { try { voiceRec && voiceRec.abort(); } catch (e) {} voiceListening = false; voiceSay('Voice commands off.', 2); try { localStorage.removeItem('voice-on'); } catch (e) {} }
+}
+function voiceMaybeAuto() { // if voice was on last time, turn it back on at the first key or tap (browsers want a gesture)
+  if (voiceInit) return; voiceInit = true;
+  try { if (localStorage.getItem('voice-on')) { voiceOn = true; voiceStart(); } } catch (e) {}
+}
+addEventListener('keydown', voiceMaybeAuto, { once: true, passive: true }); document.addEventListener('pointerdown', voiceMaybeAuto, { once: true, passive: true });
+function drawVoice() {
+  if (!voiceOn && voiceNoteT <= 0) return;
+  if (voiceNoteT > 0) { neon('#fc6', 6); text(voiceNote, 18, H - 16, 13, 'left'); return; }
+  neon(voiceListening ? '#6f9' : '#fc6', 6);
+  text((voiceListening ? 'MIC ON' : 'MIC STARTING') + '   say: ' + VOICE_HINT.toUpperCase() + (voiceHeardT > 0 ? '   heard: "' + voiceHeard + '"' : ''), 18, H - 16, 13, 'left');
+}
+
+
+// ---------- Mouse / touchpad ----------
+const mouse = { on: false, x: 0, y: 0, l: false, r: false };
+function mouseXY(e) { const r = cv.getBoundingClientRect(); mouse.x = (e.clientX - r.left) * W / r.width; mouse.y = (e.clientY - r.top) * H / r.height; }
+cv.addEventListener('pointermove', e => { if (e.pointerType === 'mouse') { mouseXY(e); mouse.on = true; } });
+cv.addEventListener('pointerdown', e => { if (e.pointerType !== 'mouse') return; mouseXY(e); mouse.on = true; if (e.button === 2) { mouse.r = true; void 0; } else mouse.l = true; try { cv.setPointerCapture(e.pointerId); } catch (err) {} });
+const mouseUp = e => { if (e.pointerType !== 'mouse') return; if (e.button === 2) mouse.r = false; else mouse.l = false; };
+cv.addEventListener('pointerup', mouseUp); cv.addEventListener('pointercancel', () => { mouse.l = mouse.r = false; });
+addEventListener('blur', () => { mouse.l = mouse.r = false; });
+let mFireT = 0; // the fly ring radius is the ringR setting
+// Stop iOS double-tap / pinch zoom ("the screen expands and I can't get out")
+for (const ev of ['gesturestart', 'gesturechange', 'gestureend', 'dblclick']) document.addEventListener(ev, e => e.preventDefault(), { passive: false });
+let lastTapT = 0; document.addEventListener('touchend', e => { const n = Date.now(); if (n - lastTapT < 350 && !e.target.closest('#cfg')) e.preventDefault(); lastTapT = n; }, { passive: false });
+
+// ---------- Touch controls (phones / tablets) ----------
+// Big color-coded buttons in the side margins. Multi-touch: left thumb steers, right thumb fires. Thumbs can slide between buttons.
+let touchMode = matchMedia('(pointer: coarse)').matches;
+const standalone = !!navigator.standalone || matchMedia('(display-mode: standalone)').matches || matchMedia('(display-mode: fullscreen)').matches;
+const tkeys = {}, padDown = {}, pointers = new Map();
+const PADKEY = { left: 'ArrowLeft', right: 'ArrowRight', thrust: 'ArrowUp', shield: 'KeyS' };
+const padsEl = document.getElementById('pads'), padEls = [...padsEl.querySelectorAll('[data-pad]')];
+const bombN = document.getElementById('bombN'), bombEl = document.getElementById('gPad'), shE = document.getElementById('shE'), muteEl = document.getElementById('mutePad');
+let autoFire = 0;
+function refreshTouch() {
+  for (const k in tkeys) tkeys[k] = false; for (const n in padDown) padDown[n] = false;
+  for (const pad of pointers.values()) if (pad) { padDown[pad] = true; if (PADKEY[pad]) tkeys[PADKEY[pad]] = true; }
+  for (const el of padEls) el.classList.toggle('on', !!padDown[el.dataset.pad]);
+}
+function padTap(n) {
+  if (n === 'auto') { autoMode = (autoMode + 1) % 3; try { localStorage.setItem('ast-auto', autoMode); } catch (e) {} return; }
+  if (n === 'sens') { sens = (sens + 1) % 3; try { localStorage.setItem('ast-sens', sens); } catch (e) {} return; }
+  if (n === 'mode') { stickMode = stickMode === 'aim' ? 'heading' : 'aim'; stickOff.x = stickOff.y = 0; if (stickMouse) { mouse.on = false; stickMouse = false; } try { localStorage.setItem('ast-mode', stickMode); } catch (e) {} return; }
+  if (n === 'voice') return voiceToggle();
+  if (n === 'pause') return onPress('KeyP');
+  if (n === 'mute') return onPress('KeyM');
+  if (n === 'music') return cycleMusic();
+  if (n === 'settings') return openCfg(true);
+  if (state !== 'play' || !ship.alive) return;
+  if (n === 'fire') { fire(); autoFire = 0.22; } else if (n === 'bomb') grenade(); else if (n === 'hyper') hyperspace();
+}
+const padOf = el => el && el.closest ? el.closest('[data-pad]') : null;
+padsEl.addEventListener('pointerdown', e => {
+  const el = padOf(e.target); if (!el) return;
+  e.preventDefault(); window.focus(); audio(); touchMode = true;
+  if (pointers.size > activeTouches) releaseAll(); // a stale 'held' button from a finger that is long gone: clear it
+  pointers.set(e.pointerId, el.dataset.pad); refreshTouch(); padTap(el.dataset.pad);
+});
+padsEl.addEventListener('pointermove', e => {
+  if (!pointers.has(e.pointerId)) return;
+  const el = padOf(document.elementFromPoint(e.clientX, e.clientY)), n = el ? el.dataset.pad : null;
+  if (n !== pointers.get(e.pointerId)) { pointers.set(e.pointerId, n); refreshTouch(); }
+});
+const endPointer = e => { if (pointers.delete(e.pointerId)) refreshTouch(); };
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) padsEl.addEventListener(ev, endPointer);
+padsEl.addEventListener('contextmenu', e => e.preventDefault());
+// Joystick: aim it where you want the ship to point and the ship turns to face that way; push it further out and the ship thrusts.
+// Settings (remembered): how sensitive the stick is, and whether it moves a targeting cursor (like the mouse on a computer) or sets the ship's heading directly.
+const SENS = [{ name: 'GENTLE', reach: 250, rate: 5.5, turn: 1.0, dead: .28 }, { name: 'NORMAL', reach: 310, rate: 9, turn: 1.25, dead: .22 }, { name: 'QUICK', reach: 380, rate: 15, turn: 1.5, dead: .16 }];
+// autoMode: 0 off, 1 fires when the crosshair is on a target, 2 fires the whole time you hold the stick
+let sens = 1, stickMode = 'aim', stickMouse = false, autoMode = 1; const stickOff = { x: 0, y: 0 };
+try { const a = +localStorage.getItem('ast-sens'); if (a >= 0 && a < 3 && localStorage.getItem('ast-sens') !== null) sens = a; if (localStorage.getItem('ast-mode') === 'heading') stickMode = 'heading'; const au = localStorage.getItem('ast-auto'); if (au !== null && +au >= 0 && +au < 3) autoMode = +au; } catch (e) {}
+let turnAxis = 0, turnId = null, stickA = 0, stickM = 0, stickOn = false; const turnEl = document.getElementById('turn'), padLEl = document.getElementById('padL');
+function turnSet(e) { const r = turnEl.getBoundingClientRect(), R = r.width / 2 * .78, dx = e.clientX - (r.left + r.width / 2), dy = e.clientY - (r.top + r.height / 2), d = Math.hypot(dx, dy), k = d > R ? R / d : 1;
+  stickM = Math.min(1, d / R); stickA = Math.atan2(dy, dx); stickOn = stickM > SENS[sens].dead; turnEl.style.setProperty('--tx', dx * k + 'px'); turnEl.style.setProperty('--ty', dy * k + 'px'); turnEl.classList.toggle('thr', stickOn && (stickMode === 'aim' ? stickM * SENS[sens].reach > ringR + 8 : stickM > 0.55)); }
+function turnEnd(e) { if (e && turnId !== e.pointerId) return; turnId = null; stickOn = false; stickM = 0; turnEl.classList.remove('on', 'thr'); turnEl.style.setProperty('--tx', '0px'); turnEl.style.setProperty('--ty', '0px'); }
+padLEl.addEventListener('pointerdown', e => { e.preventDefault(); window.focus(); audio(); touchMode = true; turnId = e.pointerId; turnEl.classList.add('on'); try { padLEl.setPointerCapture(e.pointerId); } catch (err) {} turnSet(e); });
+padLEl.addEventListener('pointermove', e => { if (turnId === e.pointerId) turnSet(e); });
+for (const ev of ['pointerup', 'pointercancel', 'lostpointercapture']) padLEl.addEventListener(ev, turnEnd);
+padLEl.addEventListener('contextmenu', e => e.preventDefault());
+function releaseAll() { pointers.clear(); refreshTouch(); turnEnd(); }
+
+// If the browser never tells us a finger lifted (the buttons were hidden, the app lost focus, an edge swipe), let everything go
+// so nothing is left stuck "held down".
+addEventListener('blur', releaseAll); addEventListener('pagehide', releaseAll);
+document.addEventListener('visibilitychange', () => { if (document.hidden) releaseAll(); });
+for (const ev of ['touchend', 'touchcancel']) document.addEventListener(ev, e => { if (e.touches.length === 0) releaseAll(); }, { passive: true });
+let activeTouches = 0; // how many fingers are really on the screen, so leftover 'held' buttons can be spotted and cleared
+for (const ev of ['touchstart', 'touchmove', 'touchend', 'touchcancel']) document.addEventListener(ev, e => { activeTouches = e.touches.length; }, { passive: true });
+function updatePads() {
+  document.body.classList.toggle('touch', touchMode); document.getElementById('voicePad').classList.toggle('listening', voiceOn); // show the buttons while playing; keep counters and the shield meter current
+  const on = touchMode && (state === 'play' || state === 'pause');
+  document.body.classList.toggle('playing', on); if (!on) { if (pointers.size || turnId !== null) releaseAll(); return; }
+  bombN.textContent = up.grenades; bombEl.classList.toggle('empty', up.grenades <= 0);
+  const e = ship.alive ? ship.energy / up.maxPower : 0;
+  shE.style.width = Math.max(0, e * 100) + '%'; shE.style.background = ship.locked ? '#f55' : e > .5 ? '#35e07a' : e > .25 ? '#fc4' : '#f55';
+  muteEl.classList.toggle('muted', muted); document.getElementById('sensPad').textContent = 'SENS ' + (sens + 1); document.getElementById('modePad').textContent = stickMode === 'aim' ? 'AIM' : 'HDG'; { const a = document.getElementById('autoPad'); a.textContent = ['AUTO OFF', 'AUTO ON', 'AUTO ALL'][autoMode]; a.classList.toggle('on', autoMode > 0); a.style.opacity = autoMode ? 1 : .55; }
+}
+// Tap the game screen to focus the page and to start / restart / skip the story.
+cv.addEventListener('pointerdown', e => {
+  window.focus(); audio(); e.preventDefault();
+  if (e.pointerType !== 'mouse') touchMode = true;
+  if (state === 'title' || state === 'over') onPress('Enter'); else if (state === 'story') endStory(); else if (state === 'pause') state = 'play';
+});
+cv.addEventListener('contextmenu', e => e.preventDefault());
+cv.tabIndex = 0;
+function onPress(code) {
+  audio();
+  if (code === 'KeyV') voiceToggle();
+  if (code === 'KeyM') muted = !muted;
+  if (code === 'KeyY') cycleMusic();
+  if (code === 'KeyO') openCfg(!cfgEl.classList.contains('open'));
+  if (code === 'Escape' && cfgEl.classList.contains('open')) openCfg(false);
+  if (code === 'KeyU') pickSong();
+  if (code === 'KeyC') fx = !fx;
+  if (code === 'KeyP' && (state === 'play' || state === 'pause')) state = state === 'play' ? 'pause' : 'play';
+  if (code === 'Space' && state === 'play') spaceDownT = performance.now();
+  if (code === 'Enter' || code === 'Space') {
+    if (state === 'title') { sfx.coin(); startStory(); }
+    else if (state === 'over') { sfx.coin(); fromRestart = true; newGame(); }
+    else if (state === 'story') endStory();
+  }
+  if (state === 'play' && ship.alive) {
+    if (code === 'ShiftLeft') fire();
+    if (code === 'KeyB' || code === 'KeyG' || code === 'MetaLeft') grenade();
+    if (code === 'KeyH') hyperspace();
+  }
+}
+
+// ---------- Helpers ----------
+const rand = (a, b) => a + Math.random() * (b - a);
+const CRUISE = 95, AREA_LEN = 65; // the world slides left at CRUISE: you are flying right, through a new area every AREA_LEN seconds
+let trav = 0, streamT = 2;
+const wrap = o => { o.y = (o.y + H) % H; }; // only top and bottom wrap, the sides scroll past
+const wrapA = o => { o.x = (o.x + W) % W; o.y = (o.y + H) % H; };
+function wdist(a, b) { // distance (vertical wrap only)
+  const dx = a.x - b.x; let dy = Math.abs(a.y - b.y); if (dy > H / 2) dy = H - dy; return Math.hypot(dx, dy);
+}
+
+// ---------- Game state ----------
+let state = 'title', score = 0, lives = 3, wave = 0, hi = 0;
+try { hi = +(localStorage.getItem('asteroids-hi') || 0); } catch (e) {} // storage can be blocked in embedded pages
+let nextExtra = 10000, ship, rocks = [], bullets = [], ufoBullets = [], ufo = null, ufoTimer = 0, particles = [], debris = [];
+let waveDelay = 0, respawnT = 0, startHi = 0, ufoSeen = 0, fromRestart = false;
+
+// Upgrades are earned by clearing fields and persist across lives.
+const freshUp = () => ({ maxPower: 100, recharge: 15, turn: 4.2, thrust: 260, maxSpeed: 420, maxBullets: 4, shots: 1, grenades: 2, n: 0, spread: false, spreadT: 0, spreadCool: 0 });
+let up = freshUp();
+const tier = () => Math.min(3, Math.floor(up.n / 3));
+const shipCol = () => ['#7ff', '#9f9', '#fd6', '#fd6'][tier()];
+const bulletCol = () => ['#fff', '#8f8', '#fc6', '#fc6'][tier()];
+let respawnWait = 0;
+function makeShip() {
+  return { x: W / 2, y: H / 2, vx: 0, vy: 0, a: -Math.PI / 2, alive: true, inv: 3, cool: 0, thrusting: false, r: 12,
+    energy: up.maxPower, shield: false, locked: false, rechargeDelay: 0, hitFlash: 0 };
+}
+function newGame() {
+  score = 0; lives = 3; wave = 0; nextExtra = 10000;
+  rocks = []; bullets = []; ufoBullets = []; ufo = null; particles = []; debris = []; steam.length = 0; bugs.length = 0; mods.length = 0; droid.charge = 2; droid.out = 0; droid.tgt = null;
+  startHi = hi; ufoSeen = 0; waveDelay = 0; trav = 0; streamT = 2; voice = null; subT = 0;
+  up = freshUp(); blasts.length = 0; well = null; field = 'standard'; banner.t = 0; upBanner.t = 0;
+  ship = makeShip(); state = 'play'; sx = 1; sy = 1; startWave();
+}
+// ---------- Fields: every wave is a named field with its own rules ----------
+const FIELDS = {
+  standard: { name: 'STANDARD FIELD', say: 'Standard field. Engage.' },
+  dense:    { name: 'DENSE BELT', col: '#fa3', say: 'Dense belt ahead. Small, fast rocks.' },
+  ice:      { name: 'ICE FIELD', col: '#9ef', say: 'Ice field. Rocks will shatter into fragments.' },
+  iron:     { name: 'IRON FIELD', col: '#e96', say: 'Iron field. Hardened rock. Expect multiple hits.' },
+  volatile: { name: 'VOLATILE FIELD', col: '#f54', say: 'Volatile field. These rocks explode. Keep your distance.' },
+  gravity:  { name: 'GRAVITY FIELD', col: '#c7f', say: 'Gravity field. Mind the well.' },
+  belt:     { name: 'ASTEROID BELT', say: 'Asteroid belt. Mixed rock, and some of it is venting hot steam. Keep clear of the steam.' },
+  comet:    { name: 'COMET SHOWER', col: '#8ff', say: 'Comet shower. Fast, bright, and hard to hit.' },
+  debris:   { name: 'DEBRIS FIELD', col: '#ccd', say: 'Debris field. Wrecked satellites. Watch the tumbling wreckage.' },
+  mother:   { name: 'MOTHER ROCK', col: '#fc4', say: 'Warning. Mother rock detected. All power to weapons.' },
+};
+const FIELD_ORDER = ['standard', 'belt', 'dense', 'ice', 'iron', 'volatile', 'comet', 'gravity', 'debris'];
+const fieldFor = w => w % 5 === 0 ? 'mother' : FIELD_ORDER[(w - Math.floor(w / 5) - 1) % FIELD_ORDER.length];
+const steam = [], bugs = [], mods = [], droid = { charge: 2, max: 5, out: 0, t: 0, tgt: null, ang: 0, note: 0, seen: false };
+let steamNote = 0, bugNote = false, turnMul = 1;
+let field = 'standard', well = null, banner = { text: '', t: 0, loc: '' }, upBanner = { text: '', t: 0 };
+const blasts = [];
+// ---------- Sector warp: fly off any edge and you arrive in the neighbouring part of the solar system (3x3 map, it still loops round) ----------
+const SECT = [
+  [{ f: 'ice', bd: 'ice2' }, { f: 'ice', bd: 'ice' }, { f: 'dense', bd: 'dense' }],
+  [{ f: 'belt', bd: 'belt' }, { f: 'standard', bd: 'standard' }, { f: 'gravity', bd: 'gravity' }],
+  [{ f: 'iron', bd: 'iron' }, { f: 'volatile', bd: 'volatile' }, { f: 'comet', bd: 'comet' }]];
+let sx = 1, sy = 1; const sectStore = {};
+const sect = () => SECT[sy][sx];
+const bdKey = () => field === 'mother' ? 'mother' : warp ? sect().bd : field === 'ice' && wave % 2 === 0 ? 'ice2' : field;
+const nextField = () => (wave + 1) % 5 === 0 ? 'mother' : warp ? sect().f : fieldFor(wave + 1);
+function spawnField(ax, ay) { // fill the current sector with rocks for the current field, keeping clear of (ax, ay)
+  let n = Math.min(4 + (wave - 1) * 2, 14); if (field === 'dense') n = Math.min(Math.round(n * 1.6), 20);
+  if (field === 'gravity') n = Math.min(n, 6); // the well drags rocks together, so fewer of them
+  if (field === 'comet') n = Math.min(5 + Math.floor(wave / 2), 9); // comets are big and fast, so fewer
+  if (field === 'belt') n = Math.min(n + 2, 14);
+  if (field === 'debris') n = Math.min(n + 1, 12);
+  well = null; steam.length = 0;
+  if (field === 'gravity') { let wx, wy; do { wx = rand(W * (wave === 1 ? .3 : 1.05), W * (wave === 1 ? .8 : 1.5)); wy = rand(H * 0.2, H * 0.8); } while (Math.hypot(wx - ax, wy - ay) < 170); well = { x: wx, y: wy, t: 0 }; } // never on top of the ship
+  if (field === 'mother') rocks.push(makeRock(W + 130, rand(160, H - 160), 4));
+  else for (let i = 0; i < n; i++) {
+    let x, y; do { x = wave === 1 ? rand(W * .3, W + 200) : rand(W + 40, W + 520); y = rand(0, H); } while (Math.hypot(x - ax, y - ay) < 180 || (well && Math.hypot(x - well.x, y - well.y) < 200));
+    rocks.push(makeRock(x, y, field === 'comet' ? 2 : field === 'dense' && Math.random() < 0.7 ? 2 : (field === 'debris' || field === 'belt') && Math.random() < 0.4 ? 2 : 3));
+  }
+}
+function changeSector(dx, dy) {
+  sectStore[sx + ',' + sy] = { rocks, field, well };
+  bullets = []; ufoBullets = []; ufo = null; debris = []; steam.length = 0; particles = []; bugs.length = 0; mods.length = 0; droid.tgt = null;
+  sx = (sx + dx + 3) % 3; sy = (sy + dy + 3) % 3;
+  const saved = sectStore[sx + ',' + sy];
+  if (saved) { rocks = saved.rocks; field = saved.field; well = saved.well; }
+  else { rocks = []; field = wave % 5 === 0 ? 'mother' : sect().f; spawnField(ship.x, ship.y); }
+  ship.inv = Math.max(ship.inv, 1.5); flash = 0.35; sfx.alarm && sfx.alarm();
+  const bd = BACKDROP[bdKey()] || BACKDROP.standard; banner = { text: `SECTOR  -  ${FIELDS[field].name}`, loc: bd.loc, t: 3.2 };
+  say('fld_' + field, FIELDS[field].say, 2);
+}
+function startWave() {
+  wave++; for (const k in sectStore) delete sectStore[k];
+  field = wave % 5 === 0 ? 'mother' : warp ? sect().f : fieldFor(wave); const F = FIELDS[field];
+  const bd = BACKDROP[bdKey()] || BACKDROP.standard; banner = { text: `AREA ${wave}  -  ${F.name}`, loc: bd.loc, t: 3.6 };
+  spawnField(W / 2, H / 2);
+  if (wave === 1) {
+    if (fromRestart) say('ann_title', 'Asteroids. Survive the field.', 1);
+    else say('ctrl_contact', 'CONTROL: Swarm contact in sixty seconds. Good hunting, pilot.', 1);
+    fromRestart = false; }
+  else { sfx.alarm(); say('fld_' + field, F.say, 2); }
+  ufoTimer = rand(12, 20) * Math.max(0.45, 1 - wave * 0.05);
+  ensure('fld_' + nextField()); ensure('m_between_waves'); ensure('ann_upgrade'); // warm up what is coming next
+  if (wave >= 2) ensure('m_gameplay'); if (wave >= 4) ensure('m_boss'); if (wave >= 7) ensure('m_deep_space'); if (wave >= 10) ensure('m_frontier'); if (wave >= 13) ensure('m_final_stand');
+}
+function streamRock() { if (rocks.length >= 11 + Math.min(12, Math.floor(wave * 1.5))) return;
+  const sz = field === 'comet' ? 2 : field === 'dense' && Math.random() < .7 ? 2 : (field === 'debris' || field === 'belt') && Math.random() < .4 ? 2 : 3, rk = makeRock(W + 130 + rand(0, 120), rand(0, H), sz); if (rk.vx > 20) rk.vx *= -.5; rocks.push(rk); }
+function makeRock(x, y, size, kind = field) {
+  const R = [0, 14, 28, 50, 90][size], pts = [], n = size === 4 ? 18 : 11;
+  for (let i = 0; i < n; i++) pts.push([i / n * TAU, rand(0.7, 1.15) * R]);
+  let sp = rand(30, 60) * (1 + (4 - size) * 0.35) * (1 + wave * 0.04), dir = rand(0, TAU), shape = null, spin = rand(-1, 1);
+  if (kind === 'dense') sp *= 1.5; if (size === 4) sp = rand(18, 30);
+  if (kind === 'comet') { sp = rand(150, 220) * (1 + wave * 0.01); spin = rand(-.4, .4); }
+  if (kind === 'debris') { shape = pick(['panel', 'tank', 'dish', 'truss']); pts.length = 0; const P = (x, y) => pts.push([Math.atan2(y, x), Math.hypot(x, y)]); spin = rand(-2, 2);
+    if (shape === 'panel') { P(-R, -R * .4); P(R, -R * .4); P(R, R * .4); P(-R, R * .4); }
+    else if (shape === 'tank') { for (let i = 0; i < 8; i++) P(Math.cos(i / 8 * TAU) * R * .8, Math.sin(i / 8 * TAU) * R * .8); }
+    else if (shape === 'dish') { for (let k = 0; k <= 8; k++) { const a = -1.3 + k * 2.6 / 8; P(Math.cos(a) * R * .9, Math.sin(a) * R * .9); } }
+    else { P(-R, -R * .14); P(R, -R * .14); P(R, R * .14); P(-R, R * .14); } }
+  const GREY = { standard: 150, dense: 112, ice: 205, iron: 88, volatile: 128, comet: 230, gravity: 120, debris: 185, mother: 70, belt: 0 };
+  const g0 = kind === 'belt' ? rand(75, 215) : GREY[kind] || 140, grey = Math.max(40, Math.min(240, g0 + rand(-14, 14)));
+  const craters = []; for (let i = 0; i < (size >= 2 ? 3 : 1); i++) { const a = rand(0, TAU), d = rand(0.1, 0.55) * R; craters.push([Math.cos(a) * d, Math.sin(a) * d, rand(0.1, 0.22) * R]); }
+  const mites = size >= 2 && size < 4 && wave >= 2 && Math.random() < Math.min(0.3, 0.08 + wave * 0.012) ? Array.from({ length: 1 + Math.floor(Math.random() * 3) }, () => ({ a: rand(0, TAU), sp: rand(0.3, 0.9) * (Math.random() < 0.5 ? -1 : 1), ph: rand(0, 6) })) : null;
+  const hp = size === 4 ? 14 : kind === 'iron' ? size : 1;
+  const ventP = kind === 'belt' ? .38 : kind === 'volatile' ? .3 : kind === 'iron' ? .15 : 0; // some rocks vent hot steam now and then
+  return { x, y, vx: Math.cos(dir) * sp, vy: Math.sin(dir) * sp, a: rand(0, TAU), spin, size, r: R, pts, kind, hp, flash: 0, shape, grey, craters, mites, vent: size >= 2 && Math.random() < ventP ? { s: 0, t: rand(1.5, 5), puff: 0 } : null,
+    col: kind === 'belt' ? `hsl(${Math.floor(rand(0, 360))},85%,62%)` : FIELDS[kind].col || null };
+}
+const UPGRADES = [
+  ['POWER CELL +25', () => up.maxPower = Math.min(200, up.maxPower + 25)],
+  ['DOUBLE SHOT', () => up.shots = 2],
+  ['FASTER RECHARGE', () => up.recharge += 8],
+  ['ENGINE BOOST', () => { up.turn += 0.8; up.thrust += 60; up.maxSpeed += 60; }],
+  ['RAPID FIRE', () => up.maxBullets = Math.min(10, up.maxBullets + 2)],
+  ['GRENADES +2', () => up.grenades += 2],
+  ['SPREAD SHOT', () => { up.spread = true; up.spreadT = 12; up.spreadCool = 0; }],   // triple shot comes in bursts, not all the time
+  ['POWER CELL +25', () => up.maxPower = Math.min(200, up.maxPower + 25)],
+  ['RAPID FIRE', () => up.maxBullets = Math.min(10, up.maxBullets + 2)],
+  ['GRENADES +2', () => up.grenades += 2],
+];
+function grantUpgrade() { // after each cleared field: the next upgrade is installed automatically
+  const [name, fn] = UPGRADES[up.n < UPGRADES.length ? up.n : 7 + (up.n - UPGRADES.length) % 3];
+  const before = tier(); fn(); up.n++;
+  upBanner = { text: 'UPGRADE: ' + name + (tier() > before ? '   -   NEW SHIP' : ''), t: 4.2 };
+  sfx.upgrade(); say('ann_upgrade', 'Upgrade installed: ' + name.toLowerCase() + '.', 2);
+  if (ship.alive) { ring(ship.x, ship.y, 90, shipCol()); burst(ship.x, ship.y, 24, 150, shipCol()); }
+}
+function applyWell(o, dt, k) { // pull toward the gravity well, with a soft core so nothing gets stuck
+  const dx = well.x - o.x, dy = well.y - o.y, d = Math.hypot(dx, dy) || 1;
+  const acc = (d < 60 ? -140 : 14000 / (d + 140)) * k;
+  o.vx += dx / d * acc * dt; o.vy += dy / d * acc * dt;
+}
+
+// ---------- Actions ----------
+function fire() {
+  const triple = up.spread && up.spreadT > 0, T = tier(), shots = Math.max(up.shots, T >= 2 ? 2 : 1), spd = T === 1 ? 640 : 520;
+  if (ship.shield && voiceShield && !keys.KeyS && !keys.Space) { voiceShield = false; lowerShield(false); } // firing drops a voice shield
+  if (bullets.length >= up.maxBullets * (triple ? 3 : shots) || ship.shield) return; // no firing with the shield up
+  const angles = triple ? [-0.2, 0, 0.2] : [0], offs = shots === 2 && !triple ? [-6, 6] : [0];
+  for (const da of angles) for (const off of offs) { const ang = ship.a + da;
+    bullets.push({ x: ship.x + Math.cos(ship.a) * 14 - Math.sin(ship.a) * off, y: ship.y + Math.sin(ship.a) * 14 + Math.cos(ship.a) * off,
+      vx: ship.vx + Math.cos(ang) * spd, vy: ship.vy + Math.sin(ang) * spd, life: T === 1 ? 1.15 : 0.95, big: T === 1, col: bulletCol() }); }
+  if (T === 0) sfx.fire(); else if (T === 1) { tone(1500, 0.09, 'sawtooth', 0.05, -1100); tone(2300, 0.05, 'square', 0.03, -1500); } else { tone(300, 0.14, 'square', 0.07, -150); tone(450, 0.1, 'sawtooth', 0.04, -250); }
+}
+// ---------- The droid: a little R2-style helper that rides on the ship and zaps mites one at a time. Power modules recharge it. ----------
+function droidTick(dt) {
+  for (let i = mods.length - 1; i >= 0; i--) { const m = mods[i]; m.life -= dt; m.x += (m.vx - CRUISE) * dt; m.y += m.vy * dt; wrap(m); m.vx *= 1 - dt * 0.4; m.vy *= 1 - dt * 0.4;
+    if (m.life <= 0) { mods.splice(i, 1); continue; }
+    if (ship.alive && wdist(ship, m) < 24) { mods.splice(i, 1); droid.charge = Math.min(droid.max, droid.charge + 2); tone(660, 0.1, 'square', 0.06); setTimeout(() => tone(990, 0.15, 'square', 0.06), 90); ring(ship.x, ship.y, 40, '#6ff');
+      voiceSay(droid.seen ? 'Power module collected. Droid recharged.' : 'Power module collected. That recharges your droid. He zaps mites off the hull.', droid.seen ? 2 : 4); droid.seen = true; } }
+  if (!ship.alive) { droid.out = 0; droid.tgt = null; return; }
+  // pick a target: a mite stuck on the hull first, else the nearest loose one close by
+  let tgt = bugs.find(g => g.latched) || null; if (!tgt) { let bd = 120; for (const g of bugs) { const d = wdist(ship, g); if (d < bd) { bd = d; tgt = g; } } }
+  droid.tgt = tgt;
+  if (tgt && droid.charge > 0) { droid.out = Math.min(1, droid.out + dt * 4); droid.ang = Math.atan2(tgt.y - ship.y, tgt.x - ship.x); droid.t += dt;
+    if (droid.t >= (tgt.latched ? 1.0 : 0.7)) { droid.t = 0; const i = bugs.indexOf(tgt); if (i >= 0) { killBug(i); droid.charge--; ring(tgt.x, tgt.y, 22, '#6ff'); [1700, 2300, 1400].forEach((f, k) => setTimeout(() => tone(f, 0.05, 'square', 0.05), k * 55)); } } }
+  else { droid.out = Math.max(0, droid.out - dt * 3); droid.t = 0;
+    if (tgt && droid.charge <= 0 && performance.now() - droid.note > 8000) { droid.note = performance.now(); voiceSay('Droid is out of power. Find a power module.', 3); tone(200, 0.25, 'sawtooth', 0.06, -80); } }
+}
+function killBug(i, score = true) { const g = bugs[i]; burst(g.x, g.y, 6, 70, '#9f3'); tone(900, 0.06, 'square', 0.05, -500); bugs.splice(i, 1); if (score) addScore(50); }
+function grenade() { // local blast around the ship, not the whole screen
+  if (up.grenades <= 0 || !ship.alive) return;
+  up.grenades--; const R = 190;
+  sfx.grenadeBlast(); say('ann_grenade', 'Grenade away.', 1);
+  ring(ship.x, ship.y, R, '#fff'); ring(ship.x, ship.y, R * 0.6, '#ff6'); burst(ship.x, ship.y, 60, 320, '#ff6'); shake = 16; flash = 0.6;
+  for (let j = rocks.length - 1; j >= 0; j--) if (wdist(ship, rocks[j]) < R + rocks[j].r) {
+    if (rocks[j].size === 4) { rocks[j].hp -= 6; if (rocks[j].hp <= 0) breakRock(j); } else breakRock(j); }
+  for (let i = bugs.length - 1; i >= 0; i--) if (bugs[i].latched || wdist(ship, bugs[i]) < R) killBug(i);
+  if (ufo && wdist(ship, ufo) < R) hitUfo(ufo, 3);
+  for (let i = ufoBullets.length - 1; i >= 0; i--) if (wdist(ship, ufoBullets[i]) < R) ufoBullets.splice(i, 1);
+}
+function hurtShip(frac) { // a hit costs a fraction of max power; with too little power left it destroys the ship
+  const cost = up.maxPower * frac;
+  if (ship.energy < cost) { killShip(); return; }
+  ship.energy -= cost; ship.inv = 1.5; ship.rechargeDelay = 2; shake = Math.max(shake, 12); flash = 0.4;
+  ring(ship.x, ship.y, 70, '#f55'); burst(ship.x, ship.y, 18, 140, '#fa4'); sfx.hullHit();
+}
+function killUfo() {
+  addScore(ufo.small ? 1000 + 400 * (ufo.hp0 - 1) : 200); sfx.ufoBoom(); say('alien_impossible', 'Impossible...', 2);
+  burst(ufo.x, ufo.y, 30, 170, '#f4a'); burst(ufo.x, ufo.y, 12, 110, '#ff6'); shake = Math.max(shake, 10); ring(ufo.x, ufo.y, 100, '#f4a'); if (Math.random() < 0.5) mods.push({ x: ufo.x, y: ufo.y, vx: 0, vy: 20, life: 14 }); ufo = null;
+}
+function hitUfo(b, dmg = 1) { // alien chiefs take several hits
+  ufo.hp -= dmg; if (ufo.hp <= 0) { killUfo(); return; }
+  ufo.flash = 0.18; sfx.shieldHit(); burst(b.x, b.y, 8, 100, '#f9f'); shake = Math.max(shake, 3); if (ufo.small) ufo.vy = pick([-130, 130, 0]);
+}
+function hitRock(j, b) { // iron rocks and the mother rock take several hits
+  const r = rocks[j]; r.hp -= b.big ? 2 : 1; // Interceptor shots hit harder
+  if (r.hp > 0) { r.flash = 0.15; sfx.shieldHit(); burst(b.x, b.y, 6, 90, '#fff'); shake = Math.max(shake, 2); } else breakRock(j);
+}
+function hyperspace() {
+  sfx.hyper(); say('ann_hyperspace', 'Hyperspace engaged.', 1); burst(ship.x, ship.y, 10, 120, '#fff');
+  ship.x = rand(40, W - 40); ship.y = rand(40, H - 40); ship.vx = ship.vy = 0; ship.inv = 0.5;
+  for (let i = bugs.length - 1; i >= 0; i--) if (bugs[i].latched) killBug(i, false); // shaken off
+  if (Math.random() < 0.15) killShip(); // classic risk
+}
+function burst(x, y, n, speed, color = '#fff') {
+  for (let i = 0; i < n; i++) { const d = rand(0, TAU), s = rand(0.2, 1) * speed;
+    particles.push({ x, y, vx: Math.cos(d) * s, vy: Math.sin(d) * s, life: rand(0.4, 1), color }); }
+}
+function addScore(p) {
+  score += p;
+  if (score >= nextExtra) { nextExtra += 10000; lives++; sfx.extra();
+    if (Math.random() < 0.5) say('ctrl_extra_ship', 'CONTROL: Extra ship authorized. Earth thanks you.', 2);
+    else say('ann_extra_life', 'Extra life. Well played, pilot.', 2); }
+  if (score > hi) { hi = score; try { localStorage.setItem('asteroids-hi', hi); } catch (e) {} }
+}
+function killShip() {
+  if (!ship.alive) return;
+  ship.alive = false; sfx.shipBoom(); burst(ship.x, ship.y, 40, 220, '#bff'); burst(ship.x, ship.y, 20, 140, '#fa4');
+  shake = 22; flash = 0.8; ring(ship.x, ship.y, 160, '#bff'); ring(ship.x, ship.y, 90, '#fa4');
+  for (let i = 0; i < 5; i++) { const d = rand(0, TAU);
+    debris.push({ x: ship.x, y: ship.y, vx: Math.cos(d) * rand(20, 80) + ship.vx * 0.3, vy: Math.sin(d) * rand(20, 80) + ship.vy * 0.3,
+      a: d, spin: rand(-6, 6), len: rand(8, 14), life: 2.2 }); }
+  lives--; respawnT = 2.2;
+  if (lives === 0) say('ann_pilot_down', 'Pilot down.', 2);
+  else if (lives === 1) say('ctrl_last_ship', "CONTROL: Last ship. Pilot, you're all we have left.", 2);
+  else say('ctrl_ship_lost', 'CONTROL: Ship destroyed! Deploying your backup. Stay sharp out there.', 2);
+}
+function breakRock(i) {
+  const r = rocks[i]; rocks.splice(i, 1); const col = r.col || rockColor();
+  addScore([0, 100, 50, 20, 500][r.size] * (r.kind === 'comet' ? 2 : 1)); sfx.boom(r.size); burst(r.x, r.y, 8 + r.size * 5, 80 + r.size * 25, col);
+  shake = Math.max(shake, [0, 2, 5, 9, 24][r.size]); if (r.size >= 2) ring(r.x, r.y, 30 + r.size * 22, col);
+  if (r.size === 4) { flash = 0.6; ring(r.x, r.y, 260, '#fff'); }
+  const kids = r.size === 4 ? 3 : r.size > 1 ? (r.kind === 'ice' ? 3 : 2) : 0, ks = r.size === 4 ? 3 : r.size - 1;
+  for (let k = 0; k < kids; k++) rocks.push(makeRock(r.x, r.y, ks, r.kind));
+  if (r.size >= 2 && Math.random() < (r.mites ? 0.3 : 0.07)) mods.push({ x: r.x, y: r.y, vx: rand(-25, 25), vy: rand(-25, 25), life: 14 });
+  if (r.mites && bugs.length < 16) { for (const m of r.mites) { const a = rand(0, TAU); bugs.push({ x: r.x + Math.cos(a) * r.r * 0.6, y: r.y + Math.sin(a) * r.r * 0.6, vx: Math.cos(a) * 110, vy: Math.sin(a) * 110, a, ph: rand(0, 6), latched: false, off: 0 }); }
+    tone(1800, 0.08, 'square', 0.04, 600); if (!bugNote) { bugNote = true; voiceSay('ROCK MITES! Shoot them. Your droid will zap any that latch on, if he has power.', 5); } }
+  if (r.kind === 'volatile') blasts.push({ x: r.x, y: r.y, t: 0.12, r: 40 + r.size * 22 }); // chain explosion
+}
+function spawnUfo() {
+  const small = (wave >= 3 || score > 3000) && Math.random() < Math.min(0.85, 0.3 + wave * 0.06 + score / 60000); // the small saucers are alien chiefs: they come more often and take more hits
+  const left = Math.random() < 0.5;
+  const hp = small ? Math.min(6, 2 + Math.floor(wave / 3)) : 1;
+  ufo = { x: left ? -20 : W + 20, y: rand(60, H - 60), vx: (left ? 1 : -1) * (small ? 130 : 90), vy: 0, small, r: small ? 10 : 18, shoot: 1, turn: 1, hp, hp0: hp, flash: 0 };
+  if (ufoSeen++ === 0) say('ctrl_unidentified', 'CONTROL: Unidentified craft on radar. It is not ours. Repeat, not ours.', 2);
+  else if (Math.random() < 0.7) {
+    const [clip, line] = pick([['alien_world_ends', 'Your world ends today, little pilot.'], ['alien_we_see_you', 'We see you.'],
+      ['alien_earth_ours', 'Earth will be ours.']]);
+    say(clip, line, 2); }
+}
+
+// ---------- Force field ----------
+const SHIELD_R = 24;
+let lastShieldSay = -99999;
+function wdelta(a, b) { // shortest wrapped vector from a to b
+  const dx = b.x - a.x; let dy = b.y - a.y; if (dy > H / 2) dy -= H; if (dy < -H / 2) dy += H;
+  return [dx, dy];
+}
+function raiseShield() {
+  ship.shield = true; sfx.shield();
+  if (performance.now() - lastShieldSay > 12000) { lastShieldSay = performance.now(); say('ann_shields_up', 'Shields up.', 1); }
+}
+function lowerShield(broken) {
+  if (broken) voiceShield = false; // a voice-held shield drops when it breaks
+  ship.shield = false; ship.rechargeDelay = broken ? 2.5 : 1;
+  if (broken) { ship.locked = true; ship.needRelease = true; sfx.shieldBreak(); shake = Math.max(shake, 8); ring(ship.x, ship.y, 70, '#f55'); say('ann_shields_down', 'Shields depleted.', 2); }
+}
+function shieldHit(cost, x, y) {
+  ship.energy -= cost; ship.hitFlash = 0.25; sfx.shieldHit(); shake = Math.max(shake, 3); burst(x, y, 8, 90, '#6cf');
+  if (ship.energy <= 0) { ship.energy = 0; lowerShield(true); }
+}
+function shieldCollisions() { // rocks bounce off, saucer shots are absorbed; each costs energy
+  for (const r of rocks) {
+    const [dx, dy] = wdelta(ship, r), d = Math.hypot(dx, dy) || 1, min = r.r + SHIELD_R;
+    if (d >= min) continue;
+    const nx = dx / d, ny = dy / d, rvx = r.vx - ship.vx, rvy = r.vy - ship.vy, vn = rvx * nx + rvy * ny;
+    if (vn < 0) {
+      r.vx = ship.vx + (rvx - 2 * vn * nx) * 0.9; r.vy = ship.vy + (rvy - 2 * vn * ny) * 0.9;
+      ship.vx -= nx * 40 * r.size; ship.vy -= ny * 40 * r.size; // knock-back
+      shieldHit([0, 6, 12, 22, 40][r.size], ship.x + nx * SHIELD_R, ship.y + ny * SHIELD_R);
+      if (!ship.shield) return;
+    }
+    r.x += nx * (min - d + 1); r.y += ny * (min - d + 1); wrap(r);
+  }
+  if (ufo) { const [dx, dy] = wdelta(ship, ufo), d = Math.hypot(dx, dy) || 1, min = ufo.r + SHIELD_R;
+    if (d < min) { ufo.vx = -ufo.vx; ufo.x += dx / d * (min - d + 2);
+      shieldHit(18, ship.x + dx / d * SHIELD_R, ship.y + dy / d * SHIELD_R); if (!ship.shield) return; } }
+  for (let i = ufoBullets.length - 1; i >= 0; i--) { const b = ufoBullets[i];
+    if (wdist(ship, b) < SHIELD_R + 3) { ufoBullets.splice(i, 1); shieldHit(10, b.x, b.y); if (!ship.shield) return; } }
+}
+
+// ---------- Update ----------
+function update(dt) {
+  if (rocks.some(r => r.gone)) rocks = rocks.filter(r => !r.gone); if (well) { well.x -= CRUISE * dt; if (well.x < -150) well = null; }
+  // spread shot comes in bursts: 10 seconds on, then 25 to 40 seconds off, at random
+  if (up.spread && ship.alive) {
+    if (up.spreadT > 0) { up.spreadT -= dt; if (up.spreadT <= 0) { up.spreadT = 0; up.spreadCool = rand(25, 40); } }
+    else { up.spreadCool -= dt; if (up.spreadCool <= 0) { up.spreadT = 10; sfx.upgrade(); upBanner = { text: 'SPREAD SHOT!', t: 1.6 }; } }
+  }
+  // ship
+  if (ship.alive) {
+    const kTurn = keys.ArrowLeft || keys.ArrowRight || keys.KeyA || keys.KeyD || tkeys.ArrowLeft || tkeys.ArrowRight;
+    if (keys.ArrowLeft || keys.KeyA || tkeys.ArrowLeft) ship.a -= up.turn * turnMul * dt;
+    if (keys.ArrowRight || keys.KeyD || tkeys.ArrowRight) ship.a += up.turn * turnMul * dt;
+    let stickThrust = false;
+    if (stickMode === 'aim') { // the stick moves a targeting cursor around the ship, exactly like the mouse on a computer: the ship points at it, and pulling it outside the ring flies toward it
+      const S = SENS[sens], tx = stickOn ? Math.cos(stickA) * stickM * S.reach : 0, ty = stickOn ? Math.sin(stickA) * stickM * S.reach : 0, k = Math.min(1, S.rate * dt);
+      stickOff.x += (tx - stickOff.x) * k; stickOff.y += (ty - stickOff.y) * k;
+      if (stickOn || Math.hypot(stickOff.x, stickOff.y) > 10) { mouse.on = true; stickMouse = true; mouse.x = Math.max(0, Math.min(W, ship.x + stickOff.x)); mouse.y = Math.max(0, Math.min(H, ship.y + stickOff.y)); }
+      else if (stickMouse) { mouse.on = false; stickMouse = false; stickOff.x = stickOff.y = 0; }
+    } else if (stickOn) { // heading mode: point the stick where you want the ship to face; push far to thrust
+      const S = SENS[sens]; let da = stickA - ship.a; da = Math.atan2(Math.sin(da), Math.cos(da)); const step = up.turn * turnMul * S.turn * dt; ship.a += Math.abs(da) < step ? da : Math.sign(da) * step; stickThrust = stickM > 0.55 && Math.abs(da) < 0.7; }
+    let mThrust = false;
+    if (mouse.on && !kTurn) { // mouse / touchpad: the ship points at the cursor; pull the cursor outside the ring to fly toward it
+      const dx = mouse.x - ship.x, dy = mouse.y - ship.y, d = Math.hypot(dx, dy);
+      if (d > 12) { let da = Math.atan2(dy, dx) - ship.a; da = Math.atan2(Math.sin(da), Math.cos(da)); const step = up.turn * turnMul * 1.05 * dt; ship.a += Math.abs(da) < step ? da : Math.sign(da) * step; mThrust = d > ringR && Math.abs(da) < 0.7; }
+    }
+    // auto-fire: with the mouse / touchpad, the ship shoots by itself while the cursor is on a rock or saucer and the nose is pointing that way. Click to fire by hand anytime.
+    let mAuto = false;
+    if (mouse.on && !kTurn && state === 'play') {
+      const padPx = touchMode ? 44 : 22, cone = touchMode ? 0.42 : 0.3; // a fat thumb gets a more forgiving target
+      let da = Math.atan2(mouse.y - ship.y, mouse.x - ship.x) - ship.a; da = Math.abs(Math.atan2(Math.sin(da), Math.cos(da)));
+      if (da < cone) mAuto = rocks.some(r => Math.hypot(r.x - mouse.x, r.y - mouse.y) < r.r + padPx) || (ufo && Math.hypot(ufo.x - mouse.x, ufo.y - mouse.y) < ufo.r + padPx + 4);
+    }
+    if (touchMode && state === 'play') { // phone: the AUTO button chooses how much shooting the ship does for you
+      if (autoMode === 0) mAuto = false;
+      else if (autoMode === 2) mAuto = stickOn || mAuto;
+      else if (stickMode === 'heading' && stickOn) { // heading mode: fire when the nose is lined up on a rock or saucer
+        const lined = o => { const dx = wdelta(ship, o)[0], dy = wdelta(ship, o)[1], d = Math.hypot(dx, dy); if (d > 520) return false; let da = Math.atan2(dy, dx) - ship.a; da = Math.abs(Math.atan2(Math.sin(da), Math.cos(da))); return da < Math.atan((o.r + 12) / Math.max(d, 1)) + 0.1; };
+        mAuto = rocks.some(lined) || (ufo && lined(ufo)); }
+    }
+    if ((mouse.l || mAuto || keys.ShiftLeft || keys.ShiftRight) && state === 'play') { mFireT -= dt; if (mFireT <= 0) { fire(); mFireT = 0.17; } } else mFireT = 0;
+    ship.thrusting = !!(keys.ArrowUp || keys.KeyW || tkeys.ArrowUp || mThrust || stickThrust);
+    const tFac = (mThrust && !(keys.ArrowUp || keys.KeyW || tkeys.ArrowUp || stickThrust)) ? 0.55 : 1; // the mouse pulls gently
+    if (ship.thrusting) { ship.vx += Math.cos(ship.a) * up.thrust * tFac * dt; ship.vy += Math.sin(ship.a) * up.thrust * tFac * dt;
+      particles.push({ x: ship.x - Math.cos(ship.a) * 10, y: ship.y - Math.sin(ship.a) * 10,
+        vx: -Math.cos(ship.a) * 90 + rand(-25, 25), vy: -Math.sin(ship.a) * 90 + rand(-25, 25), life: 0.3, color: '#fa4' }); }
+    const drag = Math.pow(0.6, dt); ship.vx *= drag; ship.vy *= drag; // gentle friction
+    const sp = Math.hypot(ship.vx, ship.vy); if (sp > up.maxSpeed) { ship.vx *= up.maxSpeed / sp; ship.vy *= up.maxSpeed / sp; }
+    ship.x += ship.vx * dt; ship.y += ship.vy * dt; { const mg = 22; if (ship.x < mg) { ship.x = mg; if (ship.vx < 0) ship.vx = 0; } if (ship.x > W - mg) { ship.x = W - mg; if (ship.vx > 0) ship.vx = 0; } }
+    if (warp) { const dx = ship.x < 0 ? -1 : ship.x > W ? 1 : 0, dy = ship.y < 0 ? -1 : ship.y > H ? 1 : 0; if (dx || dy) { wrap(ship); changeSector(dx, dy); } }
+    wrap(ship);
+    if (ship.inv > 0) ship.inv -= dt;
+    // force field: hold S (or Down). Drains energy while up, recharges when down.
+    if (voiceShield) { voiceShieldT -= dt; if (voiceShieldT <= 0) voiceShield = false; }
+    const want = keys.KeyS || (keys.Space && spaceDownT && performance.now() - spaceDownT > 230) || keys.ArrowDown || tkeys.KeyS || voiceShield || mouse.r;
+    if (!want) ship.needRelease = false; // after a break, release S before raising again
+    if (want && !ship.shield && !ship.locked && !ship.needRelease && ship.energy > 8) raiseShield();
+    else if (!want && ship.shield) lowerShield(false);
+    if (ship.shield) { ship.energy -= 24 * dt; if (ship.energy <= 0) { ship.energy = 0; lowerShield(true); } }
+    else { ship.rechargeDelay -= dt; if (ship.rechargeDelay <= 0) ship.energy = Math.min(up.maxPower, ship.energy + up.recharge * dt); }
+    if (ship.locked && ship.energy >= Math.min(30, up.maxPower)) ship.locked = false;
+    if (ship.hitFlash > 0) ship.hitFlash -= dt;
+  } else if (respawnT > 0) {
+    respawnT -= dt;
+    if (respawnT <= 0) {
+      if (lives <= 0) gameOverSeq();
+      else if (rocks.every(r => wdist(r, { x: W / 2, y: H / 2 }) > 130)) { ship = makeShip(); sfx.shield(); respawnWait = 0; }
+      else { respawnWait += 0.1; respawnT = 0.1; // wait for the middle to clear; after 1.2s come back anyway at the emptiest spot, shielded
+        if (respawnWait > 1.2) { ship = makeShip(); let best = -1;
+          for (let gx = 80; gx < W; gx += 80) for (let gy = 80; gy < H; gy += 80) { const m = Math.min(...rocks.map(r => wdist(r, { x: gx, y: gy }) - r.r), well ? Math.hypot(well.x - gx, well.y - gy) - 60 : 1e9); if (m > best) { best = m; ship.x = gx; ship.y = gy; } }
+          ship.inv = 3.5; sfx.shield(); respawnWait = 0; } }
+    }
+  }
+  if (well) { well.t += dt;
+    for (const r of rocks) { applyWell(r, dt, 1); const v = Math.hypot(r.vx, r.vy); if (v > 120) { r.vx *= 120 / v; r.vy *= 120 / v; } }
+    if (ship.alive) applyWell(ship, dt, 0.6); }
+  for (let i = blasts.length - 1; i >= 0; i--) { const bl = blasts[i]; bl.t -= dt; if (bl.t > 0) continue; blasts.splice(i, 1);
+    ring(bl.x, bl.y, bl.r, '#f54'); burst(bl.x, bl.y, 22, 210, '#fa4'); shake = Math.max(shake, 6); sfx.boom(2);
+    for (let j = rocks.length - 1; j >= 0; j--) if (rocks[j].size < 4 && wdist(bl, rocks[j]) < bl.r + rocks[j].r * 0.5) breakRock(j);
+    if (ship.alive && ship.inv <= 0 && wdist(bl, ship) < bl.r) { if (ship.shield) shieldHit(12, ship.x, ship.y); else hurtShip(1 / 3); } }
+  // rocks
+  for (const r of rocks) { if (r.flash > 0) r.flash -= dt; r.x += (r.vx - CRUISE) * dt; r.y += r.vy * dt; r.a += r.spin * dt; wrap(r); if (r.x < -r.r * 1.6 - 60) r.gone = 1;
+    const v = r.vent; if (v) { v.t -= dt; // idle, then a warning glow, then a burst of steam
+      if (v.s === 0 && v.t <= 0) { v.s = 1; v.t = 1.1; } else if (v.s === 1 && v.t <= 0) { v.s = 2; v.t = 1.7; noise(0.7, 0.09, 3500); } else if (v.s === 2) { v.puff -= dt; if (v.puff <= 0) { v.puff = 0.07; const a = rand(0, TAU); steam.push({ x: r.x + Math.cos(a) * r.r * 0.8, y: r.y + Math.sin(a) * r.r * 0.8, vx: Math.cos(a) * 55 + r.vx * 0.4, vy: Math.sin(a) * 55 + r.vy * 0.4, age: 0, life: 3.4 }); } if (v.t <= 0) { v.s = 0; v.t = rand(3.5, 7); } } } }
+  turnMul = 1;
+  for (let i = bugs.length - 1; i >= 0; i--) { const g = bugs[i]; g.ph += dt * 20;
+    if (!ship.alive) { if (g.latched) { bugs.splice(i, 1); continue; } }
+    else if (g.latched) { g.off += dt * 3; g.x = ship.x + Math.cos(g.off + ship.a) * 11; g.y = ship.y + Math.sin(g.off + ship.a) * 11; turnMul = 0.55;
+      ship.energy = Math.max(0, ship.energy - 8 * dt); ship.rechargeDelay = Math.max(ship.rechargeDelay, 0.8); if (ship.shield) { killBug(i); } continue; }
+    else { const dx = ship.x - g.x, dy = ship.y - g.y, d = Math.hypot(dx, dy) || 1, want = Math.atan2(dy, dx) + Math.sin(g.ph * 0.25) * 0.25, sp = 95 + wave * 2;
+      const cur = Math.atan2(g.vy, g.vx); let da = want - cur; da = Math.atan2(Math.sin(da), Math.cos(da)); const na = cur + Math.max(-8 * dt, Math.min(8 * dt, da)); g.vx = Math.cos(na) * sp; g.vy = Math.sin(na) * sp;
+      g.x += g.vx * dt; g.y += g.vy * dt; wrap(g);
+      if (ship.shield && wdist(ship, g) < SHIELD_R + 4) { killBug(i); continue; }
+      if (ship.inv <= 0 && wdist(ship, g) < ship.r + 7) { g.latched = true; g.off = Math.atan2(g.y - ship.y, g.x - ship.x) - ship.a; tone(300, 0.15, 'sawtooth', 0.06, -150); if (bugs.filter(b => b.latched).length === 1) voiceSay('A mite latched on! Droid is on it. Shield up also shakes it off.', 3); } }
+    for (let j = bullets.length - 1; j >= 0; j--) if (!g.latched && wdist(bullets[j], g) < 9) { bullets.splice(j, 1); killBug(i); break; } }
+  droidTick(dt);
+  let scald = false; for (let i = steam.length - 1; i >= 0; i--) { const q = steam[i]; q.age += dt; q.x += (q.vx - CRUISE) * dt; q.y += q.vy * dt; q.vx *= 1 - dt * .5; q.vy *= 1 - dt * .5; wrap(q); q.rad = 8 + q.age * 17; if (q.age >= q.life) { steam.splice(i, 1); continue; }
+    if (ship.alive && ship.inv <= 0 && wdist(ship, q) < q.rad * 0.75 + 8) scald = true; }
+  if (scald) { // steam is scalding: it burns your power cell, and with the cell empty the shield cuts out
+    ship.energy = Math.max(0, ship.energy - 42 * dt); ship.rechargeDelay = 1.2; shake = Math.max(shake, 3); if (ship.energy <= 0) { if (ship.shield) lowerShield(true); ship.locked = true; }
+    if (performance.now() - steamNote > 6000) { steamNote = performance.now(); voiceSay('STEAM! Keep clear of the vents.', 3); } }
+  // bullets
+  for (let i = bullets.length - 1; i >= 0; i--) { const b = bullets[i];
+    b.x += b.vx * dt; b.y += b.vy * dt; wrap(b); b.life -= dt; if (b.life <= 0 || b.x < -30 || b.x > W + 30) bullets.splice(i, 1); }
+  for (let i = ufoBullets.length - 1; i >= 0; i--) { const b = ufoBullets[i];
+    b.x += b.vx * dt; b.y += b.vy * dt; wrap(b); b.life -= dt; if (b.life <= 0 || b.x < -30 || b.x > W + 30) ufoBullets.splice(i, 1); }
+  // ufo
+  if (!ufo && rocks.length) { ufoTimer -= dt; if (ufoTimer <= 0) { spawnUfo(); ufoTimer = rand(14, 24) * Math.max(0.45, 1 - wave * 0.05); } }
+  if (ufo) {
+    if (ufo.flash > 0) ufo.flash -= dt;
+    ufo.x += ufo.vx * dt; ufo.y += ufo.vy * dt; ufo.y = (ufo.y + H) % H;
+    ufo.turn -= dt; if (ufo.turn <= 0) { ufo.turn = rand(0.8, 2); ufo.vy = pick([-70, 0, 70]); }
+    ufo.shoot -= dt;
+    if (ufo.shoot <= 0) { ufo.shoot = ufo.small ? 1.1 : 1.8;
+      let ang = rand(0, TAU);
+      if (ufo.small && ship.alive) ang = Math.atan2(ship.y - ufo.y, ship.x - ufo.x) + rand(-0.15, 0.15) * Math.max(0.2, 1 - score / 40000);
+      for (const da of (ufo.small && wave >= 6) ? [-0.13, 0.13] : [0]) ufoBullets.push({ x: ufo.x, y: ufo.y, vx: Math.cos(ang + da) * 260, vy: Math.sin(ang + da) * 260, life: 1.6 }); sfx.ufoFire(); }
+    if (Math.random() < dt * 8) tone(ufo.small ? 900 : 500, 0.06, 'square', 0.03);
+    if (ufo.x < -40 || ufo.x > W + 40) ufo = null;
+  }
+  // collisions: bullets vs rocks / ufo
+  for (let i = bullets.length - 1; i >= 0; i--) { const b = bullets[i]; let hit = false;
+    for (let j = rocks.length - 1; j >= 0; j--) if (wdist(b, rocks[j]) < rocks[j].r) { hitRock(j, b); hit = true; break; }
+    if (!hit && ufo && wdist(b, ufo) < ufo.r + 3) { hitUfo(b, b.big ? 2 : 1); hit = true; }
+    if (hit) bullets.splice(i, 1); }
+  // ufo bullets / ufo vs rocks
+  if (ufo) for (let j = rocks.length - 1; j >= 0; j--) if (wdist(ufo, rocks[j]) < rocks[j].r + ufo.r) { breakRock(j); burst(ufo.x, ufo.y, 18, 130); ufo = null; break; }
+  for (let i = ufoBullets.length - 1; i >= 0; i--) for (let j = rocks.length - 1; j >= 0; j--)
+    if (wdist(ufoBullets[i], rocks[j]) < rocks[j].r) { rocks.splice(j, 1, ...[]); ufoBullets.splice(i, 1); sfx.boom(1); break; }
+  // ship collisions
+  if (ship.alive && ship.shield) shieldCollisions();
+  else if (ship.alive && ship.inv <= 0) {
+    for (let j = rocks.length - 1; j >= 0; j--) if (wdist(ship, rocks[j]) < rocks[j].r + ship.r * 0.7) {
+      const sz = rocks[j].size; // small rock: -1/3 power, medium: -2/3, large or mother rock: destroyed
+      if (sz >= 3) { if (sz === 3) breakRock(j); killShip(); } else { breakRock(j); hurtShip(sz === 1 ? 1 / 3 : 2 / 3); }
+      break; }
+    if (ship.alive && ship.inv <= 0 && ufo && wdist(ship, ufo) < ufo.r + ship.r) { burst(ufo.x, ufo.y, 18, 130); ufo = null; hurtShip(2 / 3); }
+    if (ship.alive && ship.inv <= 0) for (let i = ufoBullets.length - 1; i >= 0; i--) if (wdist(ship, ufoBullets[i]) < ship.r) { ufoBullets.splice(i, 1); hurtShip(1 / 3); break; }
+  }
+  // particles / debris
+  for (let i = particles.length - 1; i >= 0; i--) { const p = particles[i];
+    p.x += p.vx * dt; p.y += p.vy * dt; p.life -= dt; if (p.life <= 0) particles.splice(i, 1); }
+  for (let i = debris.length - 1; i >= 0; i--) { const d = debris[i];
+    d.x += d.vx * dt; d.y += d.vy * dt; d.a += d.spin * dt; d.life -= dt; if (d.life <= 0) debris.splice(i, 1); }
+  // travelling: rocks keep streaming in from ahead, and every AREA_LEN seconds you reach a new area
+  streamT -= dt; if (streamT <= 0 && field !== 'mother') { streamRock(); streamT = Math.max(.5, (2.3 - wave * .1 - (field === 'dense' ? .7 : field === 'belt' ? .4 : 0)) * (field === 'comet' ? 1.7 : 1)) * rand(.7, 1.3); }
+  const hold = field === 'mother' && rocks.some(r => r.size === 4);
+  trav += dt / AREA_LEN; if (hold && trav > .98) trav = .98; if (trav >= 1) { trav = 0; grantUpgrade(); if (ship.alive) ship.energy = up.maxPower; startWave(); }
+  if (padDown.fire && ship.alive) { autoFire -= dt; if (autoFire <= 0) { fire(); autoFire = 0.22; } } // hold FIRE to keep shooting
+  loopSet('thrust', ship.alive && ship.thrusting, 0.4);
+  loopSet('shield_loop', ship.alive && ship.shield, 0.3);
+  loopSet('ufo_loop', !!ufo, 0.25);
+  heartbeat(dt);
+}
+const pick = a => a[Math.floor(Math.random() * a.length)];
+
+
+// ---------- Backdrops: each field happens somewhere real, with a NASA photo of the planet behind the rocks ----------
+const BACKDROP = {
+  standard: { loc: 'EARTH ORBIT', p: [['earth', .80, .30, 165, [['moon', 1.55, 26, .14]]]] },
+  belt:     { loc: 'THE MAIN ASTEROID BELT', p: [['jupiter', .85, .20, 150, [['moon', 1.5, 18, .3], ['moon', 2.0, 13, .2]]], ['mars', .10, .86, 44, []]] },
+  dense:    { loc: 'SATURN, THROUGH THE RINGS', p: [['saturn', .78, .30, 120, [['moon', 2.0, 20, .12]]]] },
+  ice:      { loc: 'NEPTUNE, FAR FROM THE SUN', p: [['neptune', .20, .30, 135, [['moon', 1.7, 19, .18]]]] },
+  ice2:     { loc: 'PLUTO, EDGE OF THE KUIPER BELT', p: [['pluto', .80, .72, 140, [['moon', 1.75, 24, .2]]]] },
+  iron:     { loc: 'MARS ORBIT', p: [['mars', .82, .72, 120, [['moon', 1.8, 11, .5], ['moon', 2.3, 9, .35]]]] },
+  volatile: { loc: 'MERCURY, THE HOT ROCKS', p: [['mercury', .18, .74, 88, []], ['sun', 1.0, -.02, 210, []]] },
+  comet:    { loc: 'INSIDE THE ORBIT OF THE SUN', p: [['sun', .88, .18, 185, []]] },
+  gravity:  { loc: 'JUPITER, THE GRAVITY GIANT', p: [['jupiter', .20, .70, 200, [['moon', 1.45, 20, .22], ['moon', 1.9, 15, .14], ['moon', 2.35, 17, .1]]]] },
+  debris:   { loc: 'LOW EARTH ORBIT', p: [['earth', .5, 1.32, 430, [['moon', 1.1, 36, .05]]]] },
+  mother:   { loc: 'URANUS, FAR FROM HOME', p: [['uranus', .85, .30, 155, []]] },
+};
+const BIMG = {}; for (const k of ['earth', 'moon', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'mercury', 'sun']) { const im = new Image(); im.src = '../cockpit/img/' + k + '.webp'; BIMG[k] = im; }
+const BHALO = { earth: '100,170,255', mars: '255,170,120', jupiter: '255,220,170', neptune: '90,140,255', uranus: '170,240,240', pluto: '255,200,180' };
+function drawBackdrop(t) {
+  const bd = BACKDROP[bdKey()] || BACKDROP.standard, ox = -(ship.x - W / 2) * 0.03, oy = -(ship.y - H / 2) * 0.03;
+  ctx.save(); ctx.shadowBlur = 0; ctx.globalAlpha = 0.78 * (state === 'play' ? Math.min(1, trav * 6, (1 - trav) * 6) : 1);
+  for (const [k, fx, fy, R, moons] of bd.p) { const im = BIMG[k]; if (!im || !im.complete || !im.naturalWidth) continue; const x = fx * W + ox + (state === 'play' ? (0.5 - trav) * W * 0.9 : 0), y = fy * H + oy;
+    const moonsDraw = (front) => { moons.forEach(([, f, mr, sp], i) => { const a = t * sp + i * 2.1, mx = x + Math.cos(a) * R * f, my = y + Math.sin(a) * R * f * 0.45, isFront = Math.sin(a) > 0; if (isFront !== front) return; const mi = BIMG.moon; if (mi.complete && mi.naturalWidth) ctx.drawImage(mi, mx - mr, my - mr, mr * 2, mr * 2); }); };
+    moonsDraw(false);
+    if (k === 'sun') { const g = ctx.createRadialGradient(x, y, R * .8, x, y, R * 3.2); g.addColorStop(0, 'rgba(255,190,70,.55)'); g.addColorStop(.4, 'rgba(255,120,30,.18)'); g.addColorStop(1, 'rgba(255,80,0,0)'); ctx.fillStyle = g; ctx.fillRect(x - R * 3.2, y - R * 3.2, R * 6.4, R * 6.4); ctx.drawImage(im, x - R, y - R, R * 2, R * 2); }
+    else if (k === 'saturn') { const w = R * 2 * 2.4, h = w * im.naturalHeight / im.naturalWidth; ctx.drawImage(im, x - w / 2, y - h * .42, w, h); }
+    else { const hc = BHALO[k]; if (hc) { const g = ctx.createRadialGradient(x, y, R * .96, x, y, R * 1.2); g.addColorStop(0, `rgba(${hc},.28)`); g.addColorStop(1, `rgba(${hc},0)`); ctx.fillStyle = g; ctx.beginPath(); ctx.arc(x, y, R * 1.2, 0, TAU); ctx.fill(); }
+      ctx.drawImage(im, x - R, y - R, R * 2, R * 2); const sh = ctx.createRadialGradient(x - R * .45, y - R * .4, R * .25, x, y, R * 1.02); sh.addColorStop(0, 'rgba(0,0,8,0)'); sh.addColorStop(1, 'rgba(0,0,8,.6)'); ctx.fillStyle = sh; ctx.beginPath(); ctx.arc(x, y, R, 0, TAU); ctx.fill(); }
+    moonsDraw(true); }
+  ctx.restore();
+}
+
+// ---------- Render ----------
+function poly(pts, close = true) { ctx.beginPath(); pts.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); if (close) ctx.closePath(); ctx.stroke(); }
+// draw an object at wrapped positions so it appears on both edges
+function ghosted(o, rad, fn) {
+  for (const ox of [-W, 0, W]) for (const oy of [-H, 0, H]) {
+    const x = o.x + ox, y = o.y + oy;
+    if (x < -rad || x > W + rad || y < -rad || y > H + rad) continue;
+    ctx.save(); ctx.translate(x, y); fn(); ctx.restore();
+  }
+}
+// Three hulls: VIPER (start), INTERCEPTOR (faster, harder-hitting shots), X-FIGHTER (twin cannons). Nose points +x; parts are [points, closed].
+const HULLS = [
+  { flame: [[-12, -4], [-12, 4]], parts: [
+    [[[16, 0], [10, -2.5], [2, -4], [-8, -12], [-11, -12], [-9, -5], [-12, -4], [-12, 4], [-9, 5], [-11, 12], [-8, 12], [2, 4], [10, 2.5]], 1],
+    [[[16, 0], [4, 0]], 0], [[[10, -2.5], [4, 0], [10, 2.5]], 0], [[[-9, -5], [-4, 0], [-9, 5]], 0], [[[2, -4], [-1, -9]], 0], [[[2, 4], [-1, 9]], 0]] },
+  { flame: [[-11, -3], [-11, 3]], parts: [
+    [[[14, 0], [4, -3], [-4, -13], [-9, -13], [-6, -4], [-11, -3], [-11, 3], [-6, 4], [-9, 13], [-4, 13], [4, 3]], 1],
+    [[[14, 0], [-2, 0]], 0], [[[6, -2], [0, -1.5], [0, 1.5], [6, 2]], 1], [[[-4, -13], [-1, -4]], 0], [[[-4, 13], [-1, 4]], 0]] },
+  { flame: [[-10, -2], [-10, 2]], parts: [
+    [[[15, 0], [6, -1.5], [-10, -2], [-10, 2], [6, 1.5]], 1],
+    [[[4, -1.5], [-2, -14], [-9, -15], [-9, -12], [-6, -3]], 1], [[[4, 1.5], [-2, 14], [-9, 15], [-9, 12], [-6, 3]], 1],
+    [[[-2, -14], [8, -14]], 0], [[[-2, 14], [8, 14]], 0], [[[8, -14], [10, -14]], 0],
+    [[[2, -1], [-1, -1], [-1, 1], [2, 1]], 1], [[[-10, -2], [-13, -2], [-13, 2], [-10, 2]], 1]] },
+];
+const hull = () => HULLS[Math.min(2, tier())];
+function drawHull(thrust) {
+  const h = hull(); for (const [pts, cl] of h.parts) poly(pts, !!cl);
+  if (thrust && Math.random() < 0.75) for (let i = 0; i < h.flame.length; i += 2) { const a = h.flame[i], b = h.flame[i + 1]; poly([a, [a[0] - 7 - Math.random() * 9, (a[1] + b[1]) / 2], b], false); }
+}
+function drawHullFlame() { const h = hull(); if (Math.random() < 0.8) for (let i = 0; i < h.flame.length; i += 2) { const a = h.flame[i], b = h.flame[i + 1]; poly([a, [a[0] - 7 - Math.random() * 12, (a[1] + b[1]) / 2], b], false); } }
+function drawShip(x, y, a, thrust) { ctx.save(); ctx.translate(x, y); ctx.rotate(a); drawHull(thrust); ctx.restore(); }
+function text(s, x, y, size, align = 'center') { ctx.font = `${size}px "Courier New", monospace`; ctx.textAlign = align; ctx.fillText(s, x, y); }
+
+// ---------- Visual FX ----------
+// Neon glow, parallax stars, shockwave rings, screen shake and CRT scanlines. Press C to toggle the effects.
+let fx = true, shake = 0, flash = 0;
+const rings = [];
+function ring(x, y, max, color) { rings.push({ x, y, r: 4, max, color, life: 1 }); }
+const stars = Array.from({ length: 150 }, () => ({ x: Math.random() * W, y: Math.random() * H, z: 0.2 + Math.random() * 0.8, tw: Math.random() * TAU }));
+function starsTick(dt) {
+  const vx = state === 'play' && ship.alive ? ship.vx : 0, vy = state === 'play' && ship.alive ? ship.vy : 0;
+  for (const s of stars) { s.x = (s.x - vx * s.z * 0.12 * dt - (state === 'play' ? CRUISE : 10) * s.z * 1.6 * dt + W) % W; s.y = (s.y - vy * s.z * 0.12 * dt + H) % H; s.tw += dt * (1 + s.z * 2); }
+  for (let i = rings.length - 1; i >= 0; i--) { const g = rings[i]; g.r += (g.max - g.r) * Math.min(1, dt * 5) + dt * 30; g.life -= dt * 1.6; if (g.life <= 0) rings.splice(i, 1); }
+  shake = Math.max(0, shake - 45 * dt); flash = Math.max(0, flash - dt * 1.8); banner.t -= dt; upBanner.t -= dt;
+}
+// pre-rendered scanlines + vignette
+const crt = document.createElement('canvas'); crt.width = W; crt.height = H;
+(() => {
+  const c = crt.getContext('2d');
+  c.fillStyle = 'rgba(0,0,0,0.22)'; for (let y = 0; y < H; y += 3) c.fillRect(0, y, W, 1);
+  const g = c.createRadialGradient(W / 2, H / 2, H * 0.45, W / 2, H / 2, H * 0.9);
+  g.addColorStop(0, 'rgba(0,0,0,0)'); g.addColorStop(1, 'rgba(0,0,0,0.6)'); c.fillStyle = g; c.fillRect(0, 0, W, H);
+})();
+function neon(color, blur) { ctx.strokeStyle = ctx.fillStyle = color; ctx.shadowColor = color; ctx.shadowBlur = fx ? blur : 0; }
+const rockColor = () => FIELDS[field].col || `hsl(${(wave * 47 + 190) % 360},100%,66%)`; // each field has its own color
+
+function render() {
+  const t = performance.now() / 1000, rc = rockColor();
+  ctx.setTransform(1, 0, 0, 1, 0, 0); ctx.shadowBlur = 0; ctx.globalAlpha = 1;
+  ctx.fillStyle = fx ? '#03040d' : '#000'; ctx.fillRect(0, 0, W, H);
+  if (fx) for (const s of stars) { ctx.globalAlpha = (0.35 + 0.35 * Math.sin(s.tw)) * s.z; ctx.fillStyle = '#cfe'; ctx.fillRect(s.x, s.y, s.z * 2 + (state === 'play' ? s.z * s.z * 9 : 0), s.z * 2); }
+  ctx.globalAlpha = 1;
+  if (fx) drawBackdrop(t);
+  ctx.save();
+  if (fx && shake > 0.3) ctx.translate(rand(-shake, shake), rand(-shake, shake));
+  ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
+  if (state !== 'story') { // HUD (see-through so it doesn't hide the action)
+    const HA = 0.55; ctx.globalAlpha = HA; neon('#9ef', 10);
+    text(String(score).padStart(2, '0'), 120, 46, 36, 'right');
+    neon('#fc6', 8); text(String(hi).padStart(2, '0'), W / 2, 30, 18);
+    neon(shipCol(), 10); for (let i = 0; i < Math.min(lives, 10); i++) drawShip(100 - i * 26 + 26, 76, -Math.PI / 2, false);
+    const en = ship.energy / up.maxPower, bw = Math.min(190, up.maxPower), ecol = ship.locked ? '#f55' : en > 0.5 ? '#6cf' : en > 0.25 ? '#fc4' : '#f55';
+    neon(ecol, 8); ctx.lineWidth = 1.5; ctx.strokeRect(61, 100, bw, 8); ctx.fillRect(61, 100, bw * en, 8);
+    ctx.globalAlpha = 0.3; for (const f of [1 / 3, 2 / 3]) { ctx.beginPath(); ctx.moveTo(61 + bw * f, 98); ctx.lineTo(61 + bw * f, 110); ctx.stroke(); } ctx.globalAlpha = HA; ctx.lineWidth = 2;
+    neon('#9ef', 4); text(ship.locked ? 'POWER LOW - SHIELD RECHARGING' : ship.shield ? 'SHIELD UP' : 'POWER   [HOLD SPACE] SHIELD', 61, 124, 11, 'left');
+    neon('#ff7', 6); text('GRENADES ' + up.grenades + '   [TAP SPACE]', 61, 142, 11, 'left');
+    neon(droid.charge > 0 ? '#6ff' : '#f55', 6); text('DROID ' + '\u25A0'.repeat(droid.charge) + '\u25A1'.repeat(droid.max - droid.charge), 61, 158, 11, 'left');
+    if (up.spread && up.spreadT > 0) { neon('#f9f', 8); text('SPREAD SHOT ' + Math.ceil(up.spreadT), 190, 142, 11, 'left'); }
+    if (warp) { const cs = 17, mx = 62, my = 172; ctx.shadowBlur = 0; ctx.lineWidth = 1;
+      for (let j = 0; j < 3; j++) for (let i = 0; i < 3; i++) { const here = i === sx && j === sy, v = here || sectStore[i + ',' + j]; ctx.strokeStyle = here ? '#fff' : v ? '#6cf' : '#356'; ctx.fillStyle = here ? '#fff' : '#6cf';
+        ctx.strokeRect(mx + i * (cs + 3), my + j * (cs + 3), cs, cs); if (here) ctx.fillRect(mx + i * (cs + 3) + 4, my + j * (cs + 3) + 4, cs - 8, cs - 8); }
+      ctx.fillStyle = '#9ef'; text('SECTOR MAP', mx, my + 3 * (cs + 3) + 11, 10, 'left'); ctx.lineWidth = 2; }
+    ctx.globalAlpha = 1;
+  }
+  if (well) { neon('#c7f', 22); for (let k = 0; k < 4; k++) { const ph = t * 1.6 + k * 1.57, rad = 14 + k * 9 + 3 * Math.sin(t * 3 + k);
+      ctx.globalAlpha = 0.9 - k * 0.18; ctx.beginPath(); ctx.arc(well.x, well.y, rad, ph, ph + 3.6); ctx.stroke(); } ctx.globalAlpha = 1; }
+  neon('#dff', 0); for (const q of steam) { ctx.globalAlpha = Math.max(0, Math.min(1, (q.life - q.age) / 1.6)) * 0.24; ctx.fillStyle = '#dff'; ctx.beginPath(); ctx.arc(q.x, q.y, q.rad, 0, TAU); ctx.fill(); } ctx.globalAlpha = 1;
+  for (const r of rocks) ghosted(r, r.r * 1.2, () => {
+    const pulse = (r.kind === 'volatile' && Math.sin(t * 9 + r.a * 3) > 0.3) || (r.vent && r.vent.s === 1 && Math.sin(t * 18) > 0);
+    neon(r.flash > 0 || pulse ? '#fff' : (r.col || rc), r.kind === 'volatile' ? 20 : 12);
+    ctx.lineWidth = r.kind === 'iron' ? 3.2 : r.size === 4 ? 3.5 : 2;
+    if (r.kind === 'comet') { const sp = Math.hypot(r.vx, r.vy) || 1, ux = -r.vx / sp, uy = -r.vy / sp, L = r.r * 5, px = -uy, py = ux, w = r.r * 0.8; // bright, solid-looking tail streaming away from the way it flies
+      const sb = ctx.shadowBlur; ctx.shadowBlur = 0; ctx.globalCompositeOperation = 'lighter';
+      let g = ctx.createLinearGradient(0, 0, ux * L, uy * L); g.addColorStop(0, 'rgba(255,255,255,1)'); g.addColorStop(0.3, 'rgba(120,230,255,.85)'); g.addColorStop(1, 'rgba(40,120,255,0)');
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(px * w, py * w); ctx.lineTo(ux * L, uy * L); ctx.lineTo(-px * w, -py * w); ctx.closePath(); ctx.fill();
+      g = ctx.createLinearGradient(0, 0, ux * L * 0.8, uy * L * 0.8); g.addColorStop(0, 'rgba(255,230,150,.9)'); g.addColorStop(1, 'rgba(255,120,40,0)'); // curved yellow dust tail
+      ctx.fillStyle = g; ctx.beginPath(); ctx.moveTo(px * w * 0.8, py * w * 0.8); ctx.quadraticCurveTo(ux * L * 0.5 + px * w * 2.4, uy * L * 0.5 + py * w * 2.4, ux * L * 0.8 + px * w * 3.4, uy * L * 0.8 + py * w * 3.4);
+      ctx.quadraticCurveTo(ux * L * 0.45 + px * w * 0.6, uy * L * 0.45 + py * w * 0.6, -px * w * 0.2, -py * w * 0.2); ctx.closePath(); ctx.fill();
+      ctx.globalCompositeOperation = 'source-over'; ctx.shadowBlur = sb; }
+    ctx.rotate(r.a); const outline = r.pts.map(([a, d]) => [Math.cos(a) * d, Math.sin(a) * d]);
+    if (solidRocks || r.kind === 'comet') { // solid-ish grey body: see-through enough to keep the neon look, shade shows what kind of rock it is
+      const sb = ctx.shadowBlur; ctx.shadowBlur = 0; const gy = r.kind === 'comet' ? '#e8f8ff' : `rgb(${r.grey},${r.grey},${Math.min(255, r.grey + (r.kind === 'ice' ? 22 : 6))})`;
+      ctx.globalAlpha = r.kind === 'comet' ? 0.95 : 0.62; ctx.fillStyle = gy; ctx.beginPath(); outline.forEach(([x, y], i) => i ? ctx.lineTo(x, y) : ctx.moveTo(x, y)); ctx.closePath(); ctx.fill();
+      if (r.kind !== 'comet') { ctx.globalAlpha = 0.28; ctx.fillStyle = '#000'; for (const [cx, cy, cr] of r.craters) { ctx.beginPath(); ctx.arc(cx, cy, cr, 0, TAU); ctx.fill(); } }
+      ctx.globalAlpha = 1; ctx.shadowBlur = sb; }
+    poly(outline);
+    if (r.shape) { const R = r.r; ctx.lineWidth = 1.2; ctx.beginPath(); // the cell lines, ribs and struts that make each piece of wreckage look like what it was
+      if (r.shape === 'panel') { for (const k of [-.5, 0, .5]) { ctx.moveTo(k * R, -R * .4); ctx.lineTo(k * R, R * .4); } ctx.moveTo(-R, 0); ctx.lineTo(R, 0); ctx.moveTo(-R, 0); ctx.lineTo(-R * 1.35, 0); }
+      else if (r.shape === 'tank') { ctx.arc(0, 0, R * .45, 0, TAU); ctx.moveTo(-R * .8, 0); ctx.lineTo(R * .8, 0); }
+      else if (r.shape === 'dish') { ctx.moveTo(0, 0); ctx.lineTo(-R * .9, 0); ctx.moveTo(R * .4, -R * .5); ctx.lineTo(0, 0); ctx.lineTo(R * .4, R * .5); }
+      else { for (let k = -.8; k <= .8; k += .4) { ctx.moveTo(k * R, -R * .14); ctx.lineTo((k + .2) * R, R * .14); ctx.moveTo(k * R, R * .14); ctx.lineTo((k + .2) * R, -R * .14); } }
+      ctx.stroke(); }
+    if (r.mites) { const sb = ctx.shadowBlur; neon('#9f3', 6); ctx.fillStyle = '#9f3'; ctx.strokeStyle = '#9f3'; ctx.lineWidth = 1;
+      for (const m of r.mites) { const rr = r.r * 0.8, x = Math.cos(m.a) * rr, y = Math.sin(m.a) * rr, wig = Math.sin(t * 22 + m.ph) * 2; ctx.beginPath(); ctx.arc(x, y, 2.6, 0, TAU); ctx.fill();
+        ctx.beginPath(); for (let k = -1; k <= 1; k++) { ctx.moveTo(x + k * 1.6, y - 2); ctx.lineTo(x + k * 3.4 + wig, y - 5); ctx.moveTo(x + k * 1.6, y + 2); ctx.lineTo(x + k * 3.4 - wig, y + 5); } ctx.stroke(); } ctx.shadowBlur = sb; }
+    ctx.lineWidth = 2; });
+  if (bugs.length) { neon('#9f3', 8); ctx.fillStyle = ctx.strokeStyle = '#9f3'; ctx.lineWidth = 1.2;
+    for (const g of bugs) ghosted(g, 10, () => { ctx.rotate(g.latched ? 0 : Math.atan2(g.vy, g.vx)); const wig = Math.sin(g.ph) * 2; ctx.beginPath(); ctx.ellipse(0, 0, 3.4, 2.4, 0, 0, TAU); ctx.fill(); ctx.beginPath();
+      for (let k = -1; k <= 1; k++) { ctx.moveTo(k * 2, -2); ctx.lineTo(k * 3.6 + wig, -6); ctx.moveTo(k * 2, 2); ctx.lineTo(k * 3.6 - wig, 6); } ctx.stroke(); }); ctx.lineWidth = 2; }
+  for (const m of mods) ghosted(m, 16, () => { const pulse = 0.75 + 0.25 * Math.sin(t * 8), fade = m.life < 3 ? (Math.sin(t * 20) > 0 ? 1 : 0.3) : 1; ctx.globalAlpha = fade; neon('#6ff', 14 * pulse);
+    ctx.fillStyle = 'rgba(80,220,255,.28)'; ctx.fillRect(-6, -6, 12, 12); ctx.lineWidth = 1.8; ctx.strokeRect(-6, -6, 12, 12);
+    ctx.beginPath(); ctx.moveTo(1, -5); ctx.lineTo(-3, 1); ctx.lineTo(0, 1); ctx.lineTo(-1, 5); ctx.lineTo(3, -1); ctx.lineTo(0, -1); ctx.closePath(); ctx.fillStyle = '#ff6'; ctx.fill(); ctx.globalAlpha = 1; ctx.lineWidth = 2; });
+  if (ship.alive && droid.out > 0.02) { const k = droid.out, dx = ship.x + Math.cos(droid.ang) * (10 + 16 * k), dy = ship.y + Math.sin(droid.ang) * (10 + 16 * k);
+    if (droid.tgt && droid.charge > 0) { neon('#6ff', 10); ctx.globalAlpha = 0.5 + 0.5 * Math.sin(t * 50); ctx.lineWidth = 1.6; ctx.beginPath(); ctx.moveTo(dx, dy); ctx.lineTo(droid.tgt.x + rand(-1.5, 1.5), droid.tgt.y + rand(-1.5, 1.5)); ctx.stroke(); ctx.globalAlpha = 1; }
+    ghosted({ x: dx, y: dy }, 12, () => { ctx.scale(k, k); ctx.rotate(droid.ang + Math.PI / 2); neon('#cdf', 8); ctx.lineWidth = 1.4;
+      ctx.beginPath(); ctx.rect(-3.5, -2, 7, 8); ctx.stroke(); ctx.beginPath(); ctx.arc(0, -2, 3.5, Math.PI, 0); ctx.closePath(); ctx.stroke(); // body and dome
+      ctx.beginPath(); ctx.moveTo(-3.5, 6); ctx.lineTo(-5, 8); ctx.moveTo(3.5, 6); ctx.lineTo(5, 8); ctx.stroke(); ctx.fillStyle = droid.charge > 0 ? '#4af' : '#f55'; ctx.fillRect(-1, -4.5, 2, 2); ctx.fillStyle = '#f55'; ctx.fillRect(-2.5, 1.5, 1.5, 1.5); ctx.lineWidth = 2; }); }
+  for (const r of rocks) if (r.size === 4) { neon('#fc4', 10); ctx.lineWidth = 1.5; ctx.strokeRect(W / 2 - 150, 54, 300, 8); ctx.fillRect(W / 2 - 150, 54, 300 * Math.max(0, r.hp) / 14, 8); ctx.lineWidth = 2; }
+  neon('#ff7', 14);
+  for (const b of bullets) ghosted(b, 12, () => { ctx.strokeStyle = ctx.fillStyle = b.col || '#fff'; if (b.big) ctx.fillRect(-3, -3, 6, 6); ctx.fillRect(-2, -2, 4, 4); ctx.beginPath(); ctx.moveTo(0, 0); ctx.lineTo(-b.vx * 0.025, -b.vy * 0.025); ctx.stroke(); });
+  neon('#f55', 12);
+  for (const b of ufoBullets) ghosted(b, 8, () => ctx.fillRect(-2, -2, 4, 4));
+  if (ufo) ghosted(ufo, 30, () => { const s = ufo.small ? 0.55 : 1; ctx.scale(s, s);
+    neon(ufo.flash > 0 ? '#fff' : ufo.small ? '#f55' : '#f4a', 16);
+    if (ufo.small) { poly([[-5, -12], [-3, -19], [0, -14], [3, -19], [5, -12]], false); for (let k = 0; k < ufo.hp0; k++) { ctx.globalAlpha = k < ufo.hp ? 1 : 0.2; ctx.fillRect(-ufo.hp0 * 4.5 + k * 9 + 1, -30, 7, 4); } ctx.globalAlpha = 1; } // crown and health pips
+    poly([[-18, 4], [-8, 12], [8, 12], [18, 4]]); poly([[-18, 4], [-8, -4], [8, -4], [18, 4]]);
+    poly([[-8, -4], [-5, -12], [5, -12], [8, -4]]);
+    for (let k = -1; k <= 1; k++) { ctx.fillStyle = (Math.floor(t * 6) + k) % 2 ? '#ff6' : '#f4a'; ctx.fillRect(k * 9 - 1.5, 5, 3, 3); } });
+  if (ship.alive && (ship.inv <= 0 || Math.floor(ship.inv * 10) % 2 === 0)) ghosted(ship, 30, () => {
+    ctx.rotate(ship.a); neon(shipCol(), 16); drawHull(false);
+    if (ship.thrusting) { neon('#fa3', 18); drawHullFlame(); } });
+  if (ship.alive && ship.shield) { // force field bubble, color shows remaining energy
+    const e = ship.energy, col = e > 50 ? '#6cf' : e > 25 ? '#fc4' : '#f55', flick = e < 25 && Math.random() < 0.4;
+    ghosted(ship, 34, () => { neon(col, 20);
+      ctx.globalAlpha = Math.min(1, flick ? 0.25 : 0.55 + ship.hitFlash * 1.5 + 0.1 * Math.sin(t * 12));
+      ctx.beginPath(); ctx.arc(0, 0, SHIELD_R, 0, TAU); ctx.stroke();
+      ctx.globalAlpha = Math.min(1, 0.08 + ship.hitFlash); ctx.fill(); ctx.globalAlpha = 1; }); }
+  if (ship.alive && ship.inv > 0) { neon('#6cf', 14); ctx.globalAlpha = Math.min(1, ship.inv) * 0.6;
+    ghosted(ship, 30, () => { ctx.beginPath(); ctx.arc(0, 0, 22, 0, TAU); ctx.stroke(); }); ctx.globalAlpha = 1; }
+  neon('#bff', 8);
+  for (const d of debris) { ctx.globalAlpha = Math.min(1, d.life);
+    ctx.save(); ctx.translate(d.x, d.y); ctx.rotate(d.a); ctx.beginPath(); ctx.moveTo(-d.len / 2, 0); ctx.lineTo(d.len / 2, 0); ctx.stroke(); ctx.restore(); }
+  for (const g of rings) { ctx.globalAlpha = Math.max(0, g.life) * 0.8; neon(g.color, 14); ctx.beginPath(); ctx.arc(g.x, g.y, g.r, 0, TAU); ctx.stroke(); }
+  ctx.shadowBlur = 0; ctx.globalCompositeOperation = 'lighter';
+  for (const p of particles) { ctx.globalAlpha = Math.max(0, Math.min(1, p.life * 2)); ctx.fillStyle = p.color; ctx.fillRect(p.x - 1, p.y - 1, 3, 3); }
+  ctx.globalCompositeOperation = 'source-over'; ctx.globalAlpha = 1;
+  ctx.restore();
+
+  // screens and messages (not shaken)
+  const hue = (t * 40) % 360, title = `hsl(${hue},100%,72%)`;
+  if (state === 'title') {
+    neon(title, 24); text('STAR VOYAGE', W / 2, H / 2 - 60, 72);
+    neon('#fff', 10); text(touchMode ? 'TAP ANYWHERE TO START' : 'PRESS ENTER OR SPACE TO START', W / 2, H / 2 + 10, 22);
+    if (touchMode && !standalone && !document.fullscreenElement && !document.documentElement.requestFullscreen) { neon('#9ef', 6); text('FULL SCREEN: SHARE  >  ADD TO HOME SCREEN, THEN OPEN IT FROM THERE', W / 2, H / 2 + 52, 13); }
+    neon('#9ef', 6);
+    if (touchMode) { text('LEFT THUMB: JOYSTICK - AIM THE SHIP, PUSH FAR TO THRUST', W / 2, H / 2 + 60, 16); text('RIGHT THUMB: FIRE (HOLD) \u00B7 SHIELD \u00B7 BOMB \u00B7 WARP', W / 2, H / 2 + 86, 16); }
+    else { text('← → ROTATE   ↑ THRUST   SHIFT / CLICK FIRE   H HYPERSPACE', W / 2, H / 2 + 60, 16); text('SPACE: HOLD = SHIELD   TAP = GRENADE   (S and B work too)', W / 2, H / 2 + 112, 16);
+      text('P PAUSE   M MUTE   V VOICE COMMANDS   C CRT EFFECTS', W / 2, H / 2 + 86, 16); }
+    if (touchMode && !standalone && location.hostname.endsWith('github.io')) { neon('#fd6', 6); text('TIP: SHARE > ADD TO HOME SCREEN FOR FULL SCREEN', W / 2, H / 2 + 130, 15); }
+  } else if (state === 'over') {
+    neon('#f55', 24); text('GAME OVER', W / 2, H / 2 - 10, 64);
+    neon('#fff', 8); text(touchMode ? 'TAP TO PLAY AGAIN' : 'PRESS ENTER TO PLAY AGAIN', W / 2, H / 2 + 40, 20);
+  } else if (state === 'story') { neon('#dff', 10); drawStory(); }
+  else if (state === 'pause') { neon('#fff', 14); text('PAUSED', W / 2, H / 2, 48); neon('#9ef', 8); text(touchMode ? 'TAP THE PAUSE BUTTON TO RESUME' : 'PRESS P OR CLICK TO RESUME', W / 2, H / 2 + 40, 18); }
+  else if (!rocks.length && !ufo && waveDelay > 0) { const nf = nextField(); neon(FIELDS[nf].col || rc, 18); text('AREA ' + (wave + 1) + '  -  ' + FIELDS[nf].name, W / 2, H / 2 + 40, 34); }
+  if (state === 'play' && banner.t > 0) { ctx.globalAlpha = Math.min(1, banner.t); neon(FIELDS[field].col || rc, 16); text(banner.text, W / 2, 110, 26); if (banner.loc) { neon('#9ef', 6); text(banner.loc, W / 2, 138, 14); } ctx.globalAlpha = 1; }
+  if (state === 'play') { const bw = 240, bx = W / 2 - bw / 2, bdl = (BACKDROP[bdKey()] || BACKDROP.standard).loc; neon('#9ef', 4); ctx.lineWidth = 1.5; ctx.strokeRect(bx, 70, bw, 6); ctx.fillStyle = field === 'mother' && trav >= .97 ? '#fc4' : '#9ef'; ctx.fillRect(bx + 1, 71, (bw - 2) * trav, 4); ctx.globalAlpha = .75; text('AREA ' + wave + '  \u25B8  ' + bdl, W / 2, 64, 11); ctx.globalAlpha = 1; }
+  if (state === 'play' && upBanner.t > 0) { ctx.globalAlpha = Math.min(1, upBanner.t); neon('#fd6', 18); text(upBanner.text, W / 2, H / 2 - 20, 30); ctx.globalAlpha = 1; }
+  if (subT > 0 && state !== 'story') { // voice subtitles
+    ctx.globalAlpha = Math.min(1, subT * 2); neon('#9fd', 8);
+    wrapText(subText, W / 2, H - 70, W - 200, 26, 20); ctx.globalAlpha = 1; }
+  if (mouse.on && state === 'play' && ship.alive) { // aiming ring and cursor
+    ctx.save(); ctx.lineWidth = 1.5; ctx.shadowBlur = 0; ctx.strokeStyle = 'rgba(150,230,255,.22)'; ctx.setLineDash([4, 9]);
+    ctx.beginPath(); ctx.arc(ship.x, ship.y, ringR, 0, TAU); ctx.stroke(); ctx.setLineDash([]);
+    ctx.strokeStyle = Math.hypot(mouse.x - ship.x, mouse.y - ship.y) > ringR ? 'rgba(255,200,100,.9)' : 'rgba(150,255,200,.9)'; ctx.lineWidth = 2;
+    ctx.beginPath(); ctx.arc(mouse.x, mouse.y, 9, 0, TAU); ctx.moveTo(mouse.x - 15, mouse.y); ctx.lineTo(mouse.x - 4, mouse.y); ctx.moveTo(mouse.x + 4, mouse.y); ctx.lineTo(mouse.x + 15, mouse.y); ctx.moveTo(mouse.x, mouse.y - 15); ctx.lineTo(mouse.x, mouse.y - 4); ctx.moveTo(mouse.x, mouse.y + 4); ctx.lineTo(mouse.x, mouse.y + 15); ctx.stroke(); ctx.restore();
+  }
+  drawVoice();
+  ctx.shadowBlur = 0; ctx.fillStyle = '#fff';
+
+  if (fx) {
+    if (flash > 0) { ctx.globalAlpha = flash * 0.5; ctx.fillStyle = '#fff'; ctx.fillRect(0, 0, W, H); ctx.globalAlpha = 1; }
+    const band = ((t * 70) % (H + 240)) - 120; // slow rolling scan band
+    const g = ctx.createLinearGradient(0, band - 60, 0, band + 60);
+    g.addColorStop(0, 'rgba(160,220,255,0)'); g.addColorStop(0.5, 'rgba(160,220,255,0.035)'); g.addColorStop(1, 'rgba(160,220,255,0)');
+    ctx.fillStyle = g; ctx.fillRect(0, band - 60, W, 120);
+    ctx.drawImage(crt, 0, 0);
+  }
+}
+
+// ---------- Loop ----------
+// Demo field behind the title screen
+ship = makeShip(); ship.alive = false; wave = 1; for (let i = 0; i < 6; i++) rocks.push(makeRock(rand(0, W), rand(0, H), 3));
+let last = performance.now();
+let frameErr = 0;
+function frame(t) {
+  requestAnimationFrame(frame); // schedule first, so even if something throws below the game keeps running
+  try { frameBody(t); } catch (e) { if (frameErr++ < 5) console.error(e); }
+}
+function frameBody(t) {
+  const dt = Math.min(0.05, (t - last) / 1000); last = t;
+  if (state === 'play' && touchMode && innerHeight > innerWidth) state = 'pause'; // turned upright: pause
+  if (state === 'play') update(dt);
+  else {
+    if (state === 'title' || state === 'over' || state === 'story') for (const r of rocks) { r.x += r.vx * dt; r.y += r.vy * dt; r.a += r.spin * dt; wrapA(r); }
+    if (state === 'story') updateStory(dt);
+    if (state !== 'pause') { loopSet('thrust', false); loopSet('ufo_loop', false); loopSet('shield_loop', false); }
+  }
+  if (subT > 0 && subT < 50) subT -= dt;
+  musicSet(musicPick()); musicTick(dt); starsTick(dt); updatePads();
+  if ((voice && !voice.ended && !voice.paused) || (state === 'story' && st.clip && !st.clip.ended)) voiceQuietAt = performance.now() + 900;
+  voiceNoteT -= dt; voiceHeardT -= dt;
+  render();
+}
+requestAnimationFrame(frame);
+// Offline support (only where the browser allows it, i.e. the real website, not the embedded preview).
+
+</script>
+</body>
+</html>
