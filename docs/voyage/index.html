@@ -294,14 +294,14 @@ function gameOverSeq() {
 }
 
 // ---------- Music (ElevenLabs) — crossfades by wave, ducks under voices ----------
-for (const n of ['title', 'wave_early', 'gameplay', 'between_waves', 'boss', 'deep_space', 'frontier', 'final_stand', 'gameover', 'victory', 'techno_a', 'techno_b', 'techno_c', 'fighter_pilot_drive']) {
+for (const n of ['title', 'wave_early', 'gameplay', 'between_waves', 'boss', 'deep_space', 'frontier', 'final_stand', 'gameover', 'victory', 'techno_a', 'techno_b', 'techno_c', 'fighter_pilot_drive', 'deep_space_cruise', 'rusted_drive']) {
   registerClip('m_' + n, `../audio/music/${n}.mp3`);
 }
 startPrefetch();
 let musicCur = null; const musicEls = {};
 // Music styles: CLASSIC (orchestral tiers), TECHNO, MY SONG (built-in Fighter Pilot Drive, or your own upload with U)
-const MSTYLES = ['classic', 'techno', 'mine'], MSNAME = { classic: 'CLASSIC', techno: 'TECHNO', mine: 'MY SONG' };
-let musicStyle = 'classic'; try { const v = localStorage.getItem('ll_music'); if (MSTYLES.includes(v)) musicStyle = v; } catch (e) {}
+const MSTYLES = ['cruise', 'classic', 'techno', 'mine'], MSNAME = { cruise: 'DEEP SPACE CRUISE', classic: 'CLASSIC', techno: 'TECHNO', mine: 'MY SONG' };
+let musicStyle = 'cruise'; try { const v = localStorage.getItem('ll_music'); if (MSTYLES.includes(v)) musicStyle = v; } catch (e) {}
 function setMusicStyle(st) { musicStyle = st; try { localStorage.setItem('ll_music', st); } catch (e) {} voiceSay('Music: ' + MSNAME[st], 2.5); }
 function cycleMusic() { setMusicStyle(MSTYLES[(MSTYLES.indexOf(musicStyle) + 1) % MSTYLES.length]); }
 let mineName = 'fighter_pilot_drive'; // swapped for 'm_mine' when you upload a song
@@ -339,6 +339,7 @@ function musicPick() {
   if (state === 'story') return 'title';
   if (state === 'play' || state === 'pause') {
     if (!rocks.length && !ufo && musicStyle === 'classic') return 'between_waves';
+    if (musicStyle === 'cruise') return rocks.some(r => r.size === 4) ? 'rusted_drive' : 'deep_space_cruise'; // the mother rock brings the boss track in
     if (musicStyle === 'mine') return mineName;
     if (musicStyle === 'techno') return wave >= 12 ? 'techno_c' : wave >= 6 ? 'techno_b' : 'techno_a';
     return wave >= 15 ? 'final_stand' : wave >= 12 ? 'frontier' : wave >= 9 ? 'deep_space' : wave >= 6 ? 'boss' : wave >= 4 ? 'gameplay' : 'wave_early';
