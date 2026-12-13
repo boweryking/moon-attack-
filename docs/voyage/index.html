@@ -294,7 +294,7 @@ function gameOverSeq() {
 }
 
 // ---------- Music (ElevenLabs) — crossfades by wave, ducks under voices ----------
-for (const n of ['title', 'wave_early', 'gameplay', 'between_waves', 'boss', 'deep_space', 'frontier', 'final_stand', 'gameover', 'victory', 'techno_a', 'techno_b', 'techno_c', 'fighter_pilot_drive', 'deep_space_cruise', 'rusted_drive']) {
+for (const n of ['title', 'wave_early', 'gameplay', 'between_waves', 'boss', 'deep_space', 'frontier', 'final_stand', 'gameover', 'victory', 'techno_a', 'techno_b', 'techno_c', 'fighter_pilot_drive', 'deep_space_cruise', 'rusted_drive', 'deep_space_quiet']) {
   registerClip('m_' + n, `../audio/music/${n}.mp3`);
 }
 startPrefetch();
@@ -338,6 +338,7 @@ cfgSync();
 function musicPick() {
   if (state === 'story') return 'title';
   if (state === 'play' || state === 'pause') {
+    if (scenic && musicStyle !== 'mine') return 'deep_space_quiet';
     if (!rocks.length && !ufo && musicStyle === 'classic') return 'between_waves';
     if (musicStyle === 'cruise') return rocks.some(r => r.size === 4) ? 'rusted_drive' : 'deep_space_cruise'; // the mother rock brings the boss track in
     if (musicStyle === 'mine') return mineName;
@@ -587,7 +588,21 @@ function onPress(code) {
 // ---------- Helpers ----------
 const rand = (a, b) => a + Math.random() * (b - a);
 const CRUISE = 95, AREA_LEN = 65; // the world slides left at CRUISE: you are flying right, through a new area every AREA_LEN seconds
-let trav = 0, streamT = 2;
+let trav = 0, streamT = 2, scenic = null, scenicN = -1, scenicPre = null, lastScenicWave = -9;
+// Quiet space: after the busy areas there is a calm stretch with nothing to shoot and a real NASA picture drifting by
+const SCENES = [
+  { img: 'carina', n: 'THE COSMIC CLIFFS  -  CARINA NEBULA', d: '7,600 light-years away', f: 'Young stars are being born inside these towering walls of gas and dust. Photographed by the James Webb Space Telescope.' },
+  { img: 'crab', n: 'THE CRAB NEBULA', d: '6,500 light-years away', f: 'The glowing remains of a star that exploded in the year 1054. At its heart a neutron star spins thirty times a second.' },
+  { img: 'helix', n: 'THE HELIX NEBULA', d: '650 light-years away', f: 'A dying Sun-like star shedding its outer layers. Our own Sun will do this in about five billion years.' },
+  { img: 'andromeda', n: 'THE ANDROMEDA GALAXY', d: '2.5 million light-years away', f: 'Our nearest big galactic neighbour, home to about a trillion stars. It is slowly heading toward the Milky Way.' },
+  { img: 'sunflower', n: 'THE SUNFLOWER GALAXY', d: '27 million light-years away', f: 'A spiral galaxy with a golden heart, and arms full of newborn blue stars.' },
+  { img: 'bubble', n: 'THE BUBBLE NEBULA', d: '8,000 light-years away', f: 'A massive hot star is blowing a bubble of gas seven light-years wide.' },
+  { img: 'southring', n: 'THE SOUTHERN RING NEBULA', d: '2,000 light-years away', f: 'A dying star throws off shells of gas. Photographed by the James Webb Space Telescope.' }];
+const SCENE_IMG = {}; function sceneImg(k) { if (!SCENE_IMG[k]) { const im = new Image(); im.src = 'img/' + k + '.webp'; SCENE_IMG[k] = im; } return SCENE_IMG[k]; }
+function pickScene() { let i; do { i = Math.floor(Math.random() * SCENES.length); } while (i === scenicN && SCENES.length > 1); return i; }
+function scenicDue(prev) { return wave - lastScenicWave >= 2 && (prev === 'belt' || prev === 'dense' || prev === 'mother' || wave % 3 === 0); }
+function startScenic() { scenicN = scenicPre !== null ? scenicPre : pickScene(); scenicPre = null; const sc = SCENES[scenicN]; sceneImg(sc.img); scenic = { t: 0, dur: 36, sc }; lastScenicWave = wave; bullets.length = 0; streamT = 99;
+  banner = { text: 'QUIET SPACE', loc: sc.n, t: 4 }; voiceSay('Quiet space. Nothing hostile on scope. Rest, recharge, and enjoy the view.', 6); }
 const wrap = o => { o.y = (o.y + H) % H; }; // only top and bottom wrap, the sides scroll past
 const wrapA = o => { o.x = (o.x + W) % W; o.y = (o.y + H) % H; };
 function wdist(a, b) { // distance (vertical wrap only)
@@ -614,7 +629,7 @@ function makeShip() {
 function newGame() {
   score = 0; lives = 3; wave = 0; nextExtra = 10000;
   rocks = []; bullets = []; ufoBullets = []; ufo = null; particles = []; debris = []; steam.length = 0; bugs.length = 0; mods.length = 0; droid.charge = 2; droid.out = 0; droid.tgt = null;
-  startHi = hi; ufoSeen = 0; waveDelay = 0; trav = 0; streamT = 2; voice = null; subT = 0;
+  startHi = hi; ufoSeen = 0; waveDelay = 0; trav = 0; streamT = 2; scenic = null; scenicPre = null; lastScenicWave = -9; voice = null; subT = 0;
   up = freshUp(); blasts.length = 0; well = null; field = 'standard'; banner.t = 0; upBanner.t = 0;
   ship = makeShip(); state = 'play'; sx = 1; sy = 1; startWave();
 }
@@ -1026,9 +1041,11 @@ function update(dt) {
   for (let i = debris.length - 1; i >= 0; i--) { const d = debris[i];
     d.x += d.vx * dt; d.y += d.vy * dt; d.a += d.spin * dt; d.life -= dt; if (d.life <= 0) debris.splice(i, 1); }
   // travelling: rocks keep streaming in from ahead, and every AREA_LEN seconds you reach a new area
-  streamT -= dt; if (streamT <= 0 && field !== 'mother') { streamRock(); streamT = Math.max(.5, (2.3 - wave * .1 - (field === 'dense' ? .7 : field === 'belt' ? .4 : 0)) * (field === 'comet' ? 1.7 : 1)) * rand(.7, 1.3); }
+  if (scenic) { scenic.t += dt; if (ship.alive) ship.energy = Math.min(up.maxPower, ship.energy + 12 * dt); ufoTimer = Math.max(ufoTimer, 6); if (scenic.t >= scenic.dur) { scenic = null; startWave(); } }
+  else if (trav > .72 && scenicPre === null && Math.random() < dt) { scenicPre = pickScene(); sceneImg(SCENES[scenicPre].img); ensure('m_deep_space_quiet'); } // warm up the picture
+  streamT -= dt; if (!scenic && streamT <= 0 && field !== 'mother') { streamRock(); streamT = Math.max(.5, (2.3 - wave * .1 - (field === 'dense' ? .7 : field === 'belt' ? .4 : 0)) * (field === 'comet' ? 1.7 : 1)) * rand(.7, 1.3); }
   const hold = field === 'mother' && rocks.some(r => r.size === 4);
-  trav += dt / AREA_LEN; if (hold && trav > .98) trav = .98; if (trav >= 1) { trav = 0; grantUpgrade(); if (ship.alive) ship.energy = up.maxPower; startWave(); }
+  if (!scenic) trav += dt / AREA_LEN; if (hold && trav > .98) trav = .98; if (trav >= 1 && !scenic) { trav = 0; grantUpgrade(); if (ship.alive) ship.energy = up.maxPower; const prev = field; if (scenicDue(prev)) startScenic(); else startWave(); }
   if (padDown.fire && ship.alive) { autoFire -= dt; if (autoFire <= 0) { fire(); autoFire = 0.22; } } // hold FIRE to keep shooting
   loopSet('thrust', ship.alive && ship.thrusting, 0.4);
   loopSet('shield_loop', ship.alive && ship.shield, 0.3);
@@ -1054,6 +1071,16 @@ const BACKDROP = {
 };
 const BIMG = {}; for (const k of ['earth', 'moon', 'mars', 'jupiter', 'saturn', 'uranus', 'neptune', 'pluto', 'mercury', 'sun']) { const im = new Image(); im.src = '../cockpit/img/' + k + '.webp'; BIMG[k] = im; }
 const BHALO = { earth: '100,170,255', mars: '255,170,120', jupiter: '255,220,170', neptune: '90,140,255', uranus: '170,240,240', pluto: '255,200,180' };
+function drawScenic(t) {
+  const sc = scenic.sc, im = sceneImg(sc.img), p = scenic.t / scenic.dur, a = Math.min(1, scenic.t / 4, (scenic.dur - scenic.t) / 4);
+  if (im.complete && im.naturalWidth) { const k = Math.max(W / im.naturalWidth, H / im.naturalHeight) * (1.08 + .14 * p), iw = im.naturalWidth * k, ih = im.naturalHeight * k, ox = (0.5 - p) * W * .10 - (ship.x - W / 2) * .02, oy = -(ship.y - H / 2) * .02;
+    ctx.save(); ctx.globalAlpha = .85 * a; ctx.shadowBlur = 0; ctx.drawImage(im, (W - iw) / 2 + ox, (H - ih) / 2 + oy, iw, ih); const v = ctx.createRadialGradient(W / 2, H / 2, H * .35, W / 2, H / 2, H * .95); v.addColorStop(0, 'rgba(0,0,10,0)'); v.addColorStop(1, 'rgba(0,0,10,.65)'); ctx.globalAlpha = a; ctx.fillStyle = v; ctx.fillRect(0, 0, W, H); ctx.restore(); }
+}
+function drawScenicCaption() {
+  if (!scenic) return; const sc = scenic.sc, a = Math.min(1, scenic.t / 3, (scenic.dur - scenic.t) / 3), bar = 58 * Math.min(1, scenic.t / 2.5, (scenic.dur - scenic.t) / 2.5);
+  ctx.save(); ctx.globalAlpha = .85; ctx.fillStyle = '#000'; ctx.fillRect(0, 0, W, bar); ctx.fillRect(0, H - bar * 1.5, W, bar * 1.5); ctx.restore();
+  if (scenic.t > 2.5) { ctx.save(); ctx.globalAlpha = a; neon('#ffd98a', 6); ctx.textAlign = 'left'; ctx.font = '700 17px "Courier New", monospace'; ctx.fillText(sc.n, 40, H - 74); ctx.shadowBlur = 0; ctx.fillStyle = '#9ef'; ctx.font = '13px "Courier New", monospace'; ctx.fillText(sc.d + '   -   IMAGE: NASA / ESA / CSA / STScI', 40, H - 54); ctx.fillStyle = '#dfe9ff'; ctx.font = '14px "Courier New", monospace'; { let line = '', y = H - 36; for (const w of sc.f.split(' ')) { const tt = line ? line + ' ' + w : w; if (ctx.measureText(tt).width > W - 90 && line) { ctx.fillText(line, 40, y); y += 17; line = w; } else line = tt; } ctx.fillText(line, 40, y); } ctx.restore(); }
+}
 function drawBackdrop(t) {
   const bd = BACKDROP[bdKey()] || BACKDROP.standard, ox = -(ship.x - W / 2) * 0.03, oy = -(ship.y - H / 2) * 0.03;
   ctx.save(); ctx.shadowBlur = 0; ctx.globalAlpha = 0.78 * (state === 'play' ? Math.min(1, trav * 6, (1 - trav) * 6) : 1);
@@ -1130,7 +1157,7 @@ function render() {
   ctx.fillStyle = fx ? '#03040d' : '#000'; ctx.fillRect(0, 0, W, H);
   if (fx) for (const s of stars) { ctx.globalAlpha = (0.35 + 0.35 * Math.sin(s.tw)) * s.z; ctx.fillStyle = '#cfe'; ctx.fillRect(s.x, s.y, s.z * 2 + (state === 'play' ? s.z * s.z * 9 : 0), s.z * 2); }
   ctx.globalAlpha = 1;
-  if (fx) drawBackdrop(t);
+  if (scenic) drawScenic(t); else if (fx) drawBackdrop(t);
   ctx.save();
   if (fx && shake > 0.3) ctx.translate(rand(-shake, shake), rand(-shake, shake));
   ctx.lineWidth = 2; ctx.lineJoin = 'round'; ctx.lineCap = 'round';
@@ -1244,7 +1271,8 @@ function render() {
   else if (state === 'pause') { neon('#fff', 14); text('PAUSED', W / 2, H / 2, 48); neon('#9ef', 8); text(touchMode ? 'TAP THE PAUSE BUTTON TO RESUME' : 'PRESS P OR CLICK TO RESUME', W / 2, H / 2 + 40, 18); }
   else if (!rocks.length && !ufo && waveDelay > 0) { const nf = nextField(); neon(FIELDS[nf].col || rc, 18); text('AREA ' + (wave + 1) + '  -  ' + FIELDS[nf].name, W / 2, H / 2 + 40, 34); }
   if (state === 'play' && banner.t > 0) { ctx.globalAlpha = Math.min(1, banner.t); neon(FIELDS[field].col || rc, 16); text(banner.text, W / 2, 110, 26); if (banner.loc) { neon('#9ef', 6); text(banner.loc, W / 2, 138, 14); } ctx.globalAlpha = 1; }
-  if (state === 'play') { const bw = 240, bx = W / 2 - bw / 2, bdl = (BACKDROP[bdKey()] || BACKDROP.standard).loc; neon('#9ef', 4); ctx.lineWidth = 1.5; ctx.strokeRect(bx, 70, bw, 6); ctx.fillStyle = field === 'mother' && trav >= .97 ? '#fc4' : '#9ef'; ctx.fillRect(bx + 1, 71, (bw - 2) * trav, 4); ctx.globalAlpha = .75; text('AREA ' + wave + '  \u25B8  ' + bdl, W / 2, 64, 11); ctx.globalAlpha = 1; }
+  if (state === 'play') drawScenicCaption();
+  if (state === 'play') { const bw = 240, bx = W / 2 - bw / 2, bdl = (BACKDROP[bdKey()] || BACKDROP.standard).loc; neon('#9ef', 4); ctx.lineWidth = 1.5; ctx.strokeRect(bx, 70, bw, 6); ctx.fillStyle = field === 'mother' && trav >= .97 ? '#fc4' : '#9ef'; ctx.fillRect(bx + 1, 71, (bw - 2) * (scenic ? scenic.t / scenic.dur : trav), 4); ctx.globalAlpha = .75; text(scenic ? 'QUIET SPACE' : 'AREA ' + wave + '  \u25B8  ' + bdl, W / 2, 64, 11); ctx.globalAlpha = 1; }
   if (state === 'play' && upBanner.t > 0) { ctx.globalAlpha = Math.min(1, upBanner.t); neon('#fd6', 18); text(upBanner.text, W / 2, H / 2 - 20, 30); ctx.globalAlpha = 1; }
   if (subT > 0 && state !== 'story') { // voice subtitles
     ctx.globalAlpha = Math.min(1, subT * 2); neon('#9fd', 8);
