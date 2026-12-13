@@ -103,6 +103,7 @@
   <button id="cfgWarp"></button>
   <button id="cfgSolid"></button>
   <button id="cfgFull"></button>
+  <button id="cfgGfx"></button>
   <label><span>FLY RING (aim cursor goes past it to thrust)</span><span id="cfgRingV"></span></label><input id="cfgRing" type="range" min="50" max="240">
   <label><span>GAME SOUNDS</span><span id="cfgSfxV"></span></label><input id="cfgSfx" type="range" min="0" max="100">
   <label><span>MUSIC</span><span id="cfgMusV"></span></label><input id="cfgMus" type="range" min="0" max="100">
@@ -116,9 +117,9 @@ const W = cv.width, H = cv.height, TAU = Math.PI * 2;
 
 // ---------- Audio (tiny WebAudio synth) ----------
 let actx = null, muted = false;
-let volSfx = 1, volMus = 1, swapSides = false, warp = true, solidRocks = false, ringR = 190, wantFull = true; // settings (saved in the browser)
-try { const v = JSON.parse(localStorage.getItem('ll_settings') || '{}'); if (typeof v.sfx === 'number') volSfx = v.sfx; if (typeof v.mus === 'number') volMus = v.mus; swapSides = !!v.swap; if (typeof v.warp === 'boolean') warp = v.warp; if (typeof v.solid === 'boolean') solidRocks = v.solid; if (typeof v.full === 'boolean') wantFull = v.full; if (typeof v.ring === 'number') ringR = Math.max(50, Math.min(240, v.ring)); } catch (e) {}
-const saveSettings = () => { try { localStorage.setItem('ll_settings', JSON.stringify({ sfx: volSfx, mus: volMus, swap: swapSides, warp, solid: solidRocks, ring: ringR, full: wantFull })); } catch (e) {} };
+let volSfx = 1, volMus = 1, swapSides = false, warp = true, solidRocks = false, ringR = 190, wantFull = true, lowGfx = false; // settings (saved in the browser)
+try { const v = JSON.parse(localStorage.getItem('ll_settings') || '{}'); if (typeof v.sfx === 'number') volSfx = v.sfx; if (typeof v.mus === 'number') volMus = v.mus; swapSides = !!v.swap; if (typeof v.warp === 'boolean') warp = v.warp; if (typeof v.solid === 'boolean') solidRocks = v.solid; if (typeof v.full === 'boolean') wantFull = v.full; if (typeof v.low === 'boolean') lowGfx = v.low; if (typeof v.ring === 'number') ringR = Math.max(50, Math.min(240, v.ring)); } catch (e) {}
+const saveSettings = () => { try { localStorage.setItem('ll_settings', JSON.stringify({ sfx: volSfx, mus: volMus, swap: swapSides, warp, solid: solidRocks, ring: ringR, full: wantFull, low: lowGfx })); } catch (e) {} };
 function audio() {
   if (!actx) { try { actx = new (window.AudioContext || window.webkitAudioContext)(); } catch (e) {} }
   if (actx && actx.state === 'suspended') actx.resume().catch(() => {});
@@ -321,12 +322,13 @@ document.addEventListener('pointerdown', () => { if ((state === 'title' || state
 document.addEventListener('keydown', e => { if ((state === 'title' || state === 'over') && (e.code === 'Enter' || e.code === 'Space') && wantFull && canFull) goFull(); if (e.code === 'KeyF') toggleFull(); }, true);
 const cfgEl = document.getElementById('cfg'), $ = id => document.getElementById(id); let cfgPrev = null;
 function cfgSync() { document.body.classList.toggle('swap', swapSides); $('cfgSide').textContent = 'JOYSTICK ON THE ' + (swapSides ? 'RIGHT' : 'LEFT') + '  (TAP TO SWAP)';
-  $('cfgFull').textContent = canFull ? 'FULL SCREEN ON START: ' + (wantFull ? 'ON' : 'OFF') + '  (F KEY TOGGLES NOW)' : 'FULL SCREEN: ON IPHONE, SHARE > ADD TO HOME SCREEN, THEN OPEN FROM THERE'; $('cfgRing').value = ringR; $('cfgRingV').textContent = ringR < 100 ? 'CLOSE' : ringR > 170 ? 'FAR' : 'MEDIUM'; $('cfgSolid').textContent = 'ROCKS: ' + (solidRocks ? 'SOLID GREY (TAP FOR WIREFRAME)' : 'WIREFRAME (TAP FOR SOLID GREY)'); $('cfgWarp').textContent = 'SECTOR WARP: ' + (warp ? 'ON - FLY OFF AN EDGE TO CHANGE PLACE' : 'OFF - EDGES WRAP AROUND'); $('cfgSfx').value = Math.round(volSfx * 100); $('cfgMus').value = Math.round(volMus * 100); $('cfgSfxV').textContent = Math.round(volSfx * 100) + '%'; $('cfgMusV').textContent = Math.round(volMus * 100) + '%';
+  $('cfgFull').textContent = canFull ? 'FULL SCREEN ON START: ' + (wantFull ? 'ON' : 'OFF') + '  (F KEY TOGGLES NOW)' : 'FULL SCREEN: ON IPHONE, SHARE > ADD TO HOME SCREEN, THEN OPEN FROM THERE'; $('cfgGfx').textContent = 'GRAPHICS: ' + (lowGfx ? 'LOW - FASTEST (TAP FOR AUTO)' : 'AUTO - SLOWS ITSELF DOWN IF NEEDED (TAP FOR LOW)'); $('cfgRing').value = ringR; $('cfgRingV').textContent = ringR < 100 ? 'CLOSE' : ringR > 170 ? 'FAR' : 'MEDIUM'; $('cfgSolid').textContent = 'ROCKS: ' + (solidRocks ? 'SOLID GREY (TAP FOR WIREFRAME)' : 'WIREFRAME (TAP FOR SOLID GREY)'); $('cfgWarp').textContent = 'SECTOR WARP: ' + (warp ? 'ON - FLY OFF AN EDGE TO CHANGE PLACE' : 'OFF - EDGES WRAP AROUND'); $('cfgSfx').value = Math.round(volSfx * 100); $('cfgMus').value = Math.round(volMus * 100); $('cfgSfxV').textContent = Math.round(volSfx * 100) + '%'; $('cfgMusV').textContent = Math.round(volMus * 100) + '%';
   $('cfgMusic').textContent = 'MUSIC STYLE: ' + MSNAME[musicStyle] + '  (TAP TO CHANGE)'; }
 function openCfg(on) { if (on === cfgEl.classList.contains('open')) return; cfgEl.classList.toggle('open', on);
   if (on) { cfgPrev = state; if (state === 'play') state = 'pause'; for (const k in keys) keys[k] = false; cfgSync(); } else { if (cfgPrev === 'play' && state === 'pause') state = 'play'; } }
 cfgEl.addEventListener('pointerdown', e => e.stopPropagation()); cfgEl.addEventListener('touchstart', e => e.stopPropagation(), { passive: true });
 $('cfgSide').onclick = () => { swapSides = !swapSides; saveSettings(); cfgSync(); };
+$('cfgGfx').onclick = () => { lowGfx = !lowGfx; perf = lowGfx ? 2 : 0; slowT = 0; saveSettings(); cfgSync(); };
 $('cfgFull').onclick = () => { if (!canFull) return; wantFull = !wantFull; saveSettings(); cfgSync(); if (wantFull) goFull(); };
 $('cfgSolid').onclick = () => { solidRocks = !solidRocks; saveSettings(); cfgSync(); };
 $('cfgWarp').onclick = () => { warp = !warp; sx = sy = 1; for (const k in sectStore) delete sectStore[k]; saveSettings(); cfgSync(); };
@@ -1100,7 +1102,7 @@ function text(s, x, y, size, align = 'center') { ctx.font = `${size}px "Courier 
 
 // ---------- Visual FX ----------
 // Neon glow, parallax stars, shockwave rings, screen shake and CRT scanlines. Press C to toggle the effects.
-let fx = true, shake = 0, flash = 0, perf = 0, slowT = 0, perfNote = 0; // perf: 0 full glow, 1 no glow, 2 no scan lines either (switches on by itself if the game runs slowly)
+let fx = true, shake = 0, flash = 0, perf = lowGfx ? 2 : 0, slowT = 0, perfNote = 0; // perf: 0 full glow, 1 no glow, 2 no scan lines either (switches on by itself if the game runs slowly)
 const rings = [];
 function ring(x, y, max, color) { rings.push({ x, y, r: 4, max, color, life: 1 }); }
 const stars = Array.from({ length: 150 }, () => ({ x: Math.random() * W, y: Math.random() * H, z: 0.2 + Math.random() * 0.8, tw: Math.random() * TAU }));
